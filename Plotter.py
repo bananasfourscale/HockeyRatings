@@ -3,6 +3,7 @@ import warnings
 warnings.simplefilter(action='ignore', category=FutureWarning)
 import seaborn as sns
 import pandas as pd
+# import PyQt5.QtCore
 import matplotlib
 matplotlib.use('QtAgg')
 from matplotlib import pyplot as plotter
@@ -86,7 +87,8 @@ team_color_hex_codes = {
     'Golden Knights' : "#B4975A",
     'Capitals' : "#880000",
     'Jets' : "#8E9090",
-    'Utah Hockey Club' : "#69B3E7"
+    'Utah Hockey Club' : "#69B3E7",
+    'Mammoth' : "#69B3E7"
 }
 
 
@@ -96,7 +98,7 @@ def plot_data_set(csv_file : str = "", axis : list = [],
 
     plot_data = pd.read_csv(csv_file, delimiter='\t', encoding='utf-16')
     plot_data = plot_data.sort_values(axis[1], ascending=ascending)
-    sns.set_theme(font='Times New Roman')
+    # sns.set_theme(font='Times New Roman')
     plotter.figure(figsize=(25, 10), dpi=100)
     team_color_sorted_list = []
     for team in plot_data.loc[:,"Team"]:
@@ -131,7 +133,7 @@ def plot_player_ranking(csv_file : str = "", axis : list = [],
     image_file : str = "", ascending: bool=False) -> None:
     plot_data = pd.read_csv(csv_file, delimiter='\t', encoding='utf-16')
     plot_data = plot_data.sort_values(axis[1], ascending=ascending)
-    sns.set_theme(font='Times New Roman')
+    # sns.set_theme(font='Times New Roman')
 
     # determine the number of players to scale the graph accordingly
     num_players = plot_data.count().loc["Team"]
@@ -177,7 +179,7 @@ def plot_team_trend_set(csv_file : str = "", axis : list = [],
     upper_bound : float = 0.0, lower_bound : float = 0.0, tick_set : list = [],
     image_file : str = "") -> None:
     plot_data = pd.read_csv(csv_file, delimiter=',', encoding='utf-16')
-    sns.set_theme(font='Times New Roman')
+    # sns.set_theme(font='Times New Roman')
     team_color_sorted_list = []
     season_list = []
     team_list = []
@@ -206,7 +208,7 @@ def plot_player_trend_set(csv_file : str = "", axis : list = [],
     image_file : str = "", ascending: bool=False)  -> None:
     plot_data = pd.read_csv(csv_file, delimiter=',', encoding='utf-16')
     plot_data = plot_data.sort_values(axis[1], ascending=ascending)
-    sns.set_theme(font='Times New Roman')
+    # sns.set_theme(font='Times New Roman')
     team_color_sorted_list = []
     season_list = []
     team_list = []
@@ -247,7 +249,7 @@ def plot_matches_ranking(csv_file : str = "", axis : list = [],
     tick_set : list = [], image_file : str = "", odds_list : str="") -> None:
 
     plot_data = pd.read_csv(csv_file, delimiter='\t', encoding='utf-16')
-    sns.set_theme(font='Times New Roman')
+    # sns.set_theme(font='Times New Roman')
 
     # determine the number of games to scale the graph accordingly
     num_games = plot_data.count().loc["Rating"]

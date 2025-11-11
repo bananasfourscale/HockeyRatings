@@ -78,6 +78,7 @@ divisions = {
     'Capitals' : "MET",
     'Jets' : "CEN",
     'Utah Hockey Club' : "CEN",
+    'Mammoth' : "CEN"
 }
 
 

@@ -4,6 +4,7 @@ import json
 import pandas
 import datetime
 import pytz
+from time import sleep
 
 from User_Interface_Main import update_progress_bar, \
     update_progress_text
@@ -1304,18 +1305,20 @@ def parse_web_match_data(game_date : str="") -> list:
             str(id) + "/play-by-play"
         try:
             play_by_play_list_web_data = requests.get(play_by_play_list)
+            play_by_play_list_parsed_data = json.loads(
+                play_by_play_list_web_data.text)
         except Exception:
-            play_by_play_list_web_data = requests.get(play_by_play_list)
-        play_by_play_list_parsed_data = json.loads(
-            play_by_play_list_web_data.content)
+            print("Could not get play by play for {}".format(play_by_play_list))
+            print(play_by_play_list_web_data.text)
+        
         box_score_list = "https://api-web.nhle.com/v1/gamecenter/" + \
             str(id) + "/boxscore"
         try:
             box_score_list_web_data = requests.get(box_score_list)
+            box_score_list_parsed_data = json.loads(
+            box_score_list_web_data.text)
         except Exception:
-            box_score_list_web_data = requests.get(box_score_list)
-        box_score_list_parsed_data = json.loads(
-            box_score_list_web_data.content)
+            print("Could not get boxscore for {}".format(box_score_list))
         raw_game_stats.append({
             "play_by_play" : play_by_play_list_parsed_data,
             "box_score" : box_score_list_parsed_data
@@ -1346,7 +1349,7 @@ def get_game_records(season_year_id : str="") -> None:
 
     # parse the start year from the season id
     start_year = int(str(season_year_id)[0:4])
-    current_date = datetime.datetime.now(pytz.timezone('US/Pacific')).date()
+    current_date = datetime.datetime.now(pytz.timezone('America/Los_Angeles')).date()
     start_date = datetime.datetime(start_year,10,1,0,0,0).date()
     end_date = datetime.datetime(start_year+1,6,1,0,0,0).date()
 
@@ -1354,7 +1357,7 @@ def get_game_records(season_year_id : str="") -> None:
     # just as a catch all to make sure we get all postseason games
     if end_date < current_date:
         end_date = datetime.datetime(current_date.year, 6, 1, 12, 0, 0, 0,
-            pytz.timezone('US/Pacific')).date()
+            pytz.timezone('America/Los_Angeles')).date()
     else:
         end_date = current_date + datetime.timedelta(days=7)
 
@@ -1366,7 +1369,7 @@ def get_game_records(season_year_id : str="") -> None:
         dates[i] = date.strftime("%Y-%m-%d")
         i += 1
     match_parser_process_list = []
-    subprocess_count = 32
+    subprocess_count = 1
     for i in range(subprocess_count):
         match_parser_process_list.append(Process(target=worker_node,
             args=(database_parser_input_queue, database_parser_output_queue))
@@ -1381,6 +1384,7 @@ def get_game_records(season_year_id : str="") -> None:
 
         # for each game on a specific date loop through
         database_parser_input_queue.put((parse_web_match_data, ([date])))
+        sleep(0.001)
     for i in range(subprocess_count):
         database_parser_input_queue.put('STOP')
     for i in range(subprocess_count):

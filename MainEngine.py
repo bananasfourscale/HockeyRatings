@@ -1523,7 +1523,7 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={}):
 
         # now rewrite the data to a year on year trend file with extra headers
         with open(
-            "Output_Files\Team_Files\Trend_Files\TeamYearlyRanking.csv",
+            "Output_Files/Team_Files/Trend_Files/TeamYearlyRanking.csv",
             'a+', newline='', encoding='utf-16') as csv_write_file:
             csv_writer = csv.writer(csv_write_file, delimiter=',',
                 quotechar='|', quoting=csv.QUOTE_MINIMAL)
@@ -1537,7 +1537,7 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={}):
 
         # plot the updated year on year data
         plotting_queue.put((plot_team_trend_set,
-            ("Output_Files\Team_Files\Trend_Files\TeamYearlyRanking.csv",
+            ("Output_Files/Team_Files/Trend_Files/TeamYearlyRanking.csv",
             ["Season", "Rating Score"], 1.1, -.1, sigmoid_ticks,
             "Graphs/Teams/Final_Rating_Score/year_on_year_score.png")))
         
@@ -1566,7 +1566,7 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={}):
         # now rewrite the data to a year on year trend file with extra headers
         print("Writing Out Goalie Updates")
         with open(
-            "Output_Files\Player_Files\Trend_Files\GoalieYearlyRanking.csv",
+            "Output_Files/Player_Files/Trend_Files/GoalieYearlyRanking.csv",
             'a+', newline='', encoding='utf-16') as csv_write_file:
             csv_writer = csv.writer(csv_write_file, delimiter=',',
                 quotechar='|', quoting=csv.QUOTE_MINIMAL)
@@ -1581,7 +1581,7 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={}):
 
         # plot the updated year on year data
         plotting_queue.put((plot_player_trend_set,
-            ("Output_Files\Player_Files\Trend_Files\GoalieYearlyRanking.csv",
+            ("Output_Files/Player_Files/Trend_Files/GoalieYearlyRanking.csv",
             ["Season", "Total Rating", "Goalie"], 0.0, 0.0, sigmoid_ticks,
             "Graphs/Goalies/total_rating/year_on_year_score.png")))
         
@@ -1609,7 +1609,7 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={}):
         # now rewrite the data to a year on year trend file with extra headers
         print("Writing Out Forward Updates")
         with open(
-            "Output_Files\Player_Files\Trend_Files\ForwardYearlyRanking.csv",
+            "Output_Files/Player_Files/Trend_Files/ForwardYearlyRanking.csv",
             'a+', newline='', encoding='utf-16') as csv_write_file:
             csv_writer = csv.writer(csv_write_file, delimiter=',',
                 quotechar='|', quoting=csv.QUOTE_MINIMAL)
@@ -1624,7 +1624,7 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={}):
 
         # plot the updated year on year data
         plotting_queue.put((plot_player_trend_set,
-            ("Output_Files\Player_Files\Trend_Files\ForwardYearlyRanking.csv",
+            ("Output_Files/Player_Files/Trend_Files/ForwardYearlyRanking.csv",
             ["Season", "Total Rating", "Forward"], 0.0, 0.0, sigmoid_ticks,
             "Graphs/Forward/total_rating/year_on_year_score.png")))
         
@@ -1652,8 +1652,8 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={}):
         # now rewrite the data to a year on year trend file with extra headers
         print("Writing Out Defensemen Updates")
         with open(
-            "Output_Files\Player_Files\Trend_Files" +
-                "\DefensemenYearlyRanking.csv",
+            "Output_Files/Player_Files/Trend_Files" +
+                "/DefensemenYearlyRanking.csv",
             'a+', newline='', encoding='utf-16') as csv_write_file:
             csv_writer = csv.writer(csv_write_file, delimiter=',',
                 quotechar='|', quoting=csv.QUOTE_MINIMAL)
@@ -1668,8 +1668,8 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={}):
 
         # plot the updated year on year data
         plotting_queue.put((plot_player_trend_set,
-            ("Output_Files\Player_Files\Trend_Files" +
-                "\DefensemenYearlyRanking.csv",
+            ("Output_Files/Player_Files/Trend_Files" +
+                "/DefensemenYearlyRanking.csv",
             ["Season", "Total Rating", "Defenseman"], 0.0, 0.0, sigmoid_ticks,
             "Graphs/Defensemen/total_rating/year_on_year_score.png")
         ))
@@ -1687,15 +1687,15 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={}):
 
     # remove all the instance files to save clutter
     for dir in \
-        os.walk(os.getcwd() + "\Output_Files\Team_Files\Instance_Files"):
+        os.walk(os.getcwd() + "/Output_Files/Team_Files/Instance_Files"):
         for file in dir[2]:
             os.remove(os.getcwd() +
-                "\Output_Files\Team_Files\Instance_Files\\" + file)
+                "/Output_Files/Team_Files/Instance_Files/" + file)
     for dir in \
-        os.walk(os.getcwd() + "\Output_Files\Player_Files\Instance_Files"):
+        os.walk(os.getcwd() + "/Output_Files/Player_Files/Instance_Files"):
         for file in dir[2]:
             os.remove(os.getcwd() +
-                "\Output_Files\Player_Files\Instance_Files\\" + file)
+                "/Output_Files/Player_Files/Instance_Files/" + file)
     print("played game parser cleanup")
     print_time_diff(start, time.time())
             
@@ -2093,9 +2093,10 @@ def run_main_engine():
     # if playoffs have started then run post processing on those games
     start = time.time()
     if len(playoff_matches) > 0 :
-        print(len(playoff_matches))
+        add_progress_frame()
         print("Running Post Season Post Process\n")
         run_played_game_parser_engine("P", playoff_matches)
+        close_progress_frame()
 
     # if there are matches in the schedule that are still upcoming then process
     print_time_diff(start, time.time())
@@ -2104,7 +2105,7 @@ if __name__ == "__main__":
     REG_SEASON_COMPLETE = False
     TREND_FREQUENCY = 0
     TREND_DAY = 5
-    SEASON = 20242025
+    SEASON = 20252026
 
     # construct the main GUI window
     main_window = get_main_window()
