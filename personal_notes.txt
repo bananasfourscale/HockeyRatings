@@ -1,0 +1,59 @@
+https://api-web.nhle.com/v1/
+
+https://github.com/Zmalski/NHL-API-Reference?tab=readme-ov-file#player-information
+
+Can use https://api-web.nhle.com/v1/club-stats/<TRI>/20232024/2 to get a simple list of stats for each player of team <TRI>
+where <TRI> is the common tricode abbreviation for the team. This can be used to create a dict of players to teams and get player ID's
+for everyone who has been on a roster at some point this season. Chaning the last digit to 3 should be post season games
+
+Can use https://api.nhle.com/stats/rest/en/season to get the start and end date of the current season by "id" == season
+
+https://api-web.nhle.com//v1/score/{date} :games :id to get a list of id's for each game on a date
+
+https://api-web.nhle.com/v1/gamecenter/2023020204/play-by-play is an intense play by play list with coordinates of each event
+center ice is origin with left axis being x-100:100 and y-42.5:42.5
+
+New reference boxscore:
+playerByGameStats->awayTeam->forwards/defense/goalies->{stat}
+
+# (Only generic TOI currently available, do not graph based on strength)
+
+TODO:
+short term:
+-save percentage might have to be broken into multiple metrics because its the
+    only metric that requires multiple different scaling factors for final scaling.
+- Finish Updating upcoming_game_parser to have rows for new stats
+- Other Updates then Test?
+
+long term:
+1. For skaters, start taking into account shot percentage as a new stat. go
+    through shot parser and take location in to split into high/low danger shots
+
+2. For goalies, go through the goals section of the database parser and take
+    into account the location of the shot so that it can be mapped to high/low
+    danger chances.
+
+
+Example of how to take a figure from matplot lib and put it on a TKinter canvas.
+Would want to ideally keep everything in my plotting library the same, but
+be able to return the figure for placement, and or have more dynamically
+callable versions of each of my plotter functions so if we are running
+interactively, I can live sort the data that needs to be plotted and choose the
+appropriate function. 
+https://www.geeksforgeeks.org/how-to-embed-matplotlib-charts-in-tkinter-gui/
+
+Tkinter reference docs
+https://dafarry.github.io/tkinterbook/tkinter-index.htm#class-reference
+
+1. opening page has info for use and a button that lets you run the main
+collection engine, and displays the current weights and start stop dates for the
+engine. Once you click it it displays a note with the number of games it found
+and a progress bar for the work to parse and compile all the stats. There is
+also a button to save the weights provided to an output file and read in a 
+weights file instead of just using the defaults.
+
+2. Once the engine is run, we add tabs for player, team, and match plotting.
+There is a drop down of all the different possible stats that can be plotted
+along with a list of all the teams/players that can be included, and then simply
+filter the data that I feed into the different plotter functions before sending
+them over. and having the plotters run exactly like they do already.(Ideally)
