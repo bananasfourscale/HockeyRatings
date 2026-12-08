@@ -10,7 +10,8 @@ from sys import stdout
 from User_Interface_Main import update_progress_bar, update_progress_text
 from Ice_Mapping import event_point_get_zone, determine_offensive_side
 from Database_Writter import check_date_listed, write_new_date_file, \
-    get_game_data, get_registered_game_ids_by_date
+    get_game_data, get_registered_game_ids_by_date, \
+    get_stored_game_id_list, write_game_id_list_file
 
 database_parser_input_queue = Queue()
 database_parser_output_queue = Queue()
@@ -1411,57 +1412,76 @@ def get_game_records(season_year_id : str="") -> None:
         got_data = False
         retry_count = 0
         game_id_list = []
-        while (retry_count < 2) and (not got_data):
-            try:
 
-                # first attempt to get the game ids for each game on the date
-                game_list = \
-                    "https://api-web.nhle.com/v1/score/" + date
-                game_list_web_data = requests.get(game_list)
-                game_list_parsed_data = game_list_web_data.json()
-                got_data = True
+        # first check if the game list for this date is already cached
+        # locally, so we do not have to hit the score API for a date
+        # we have already seen
+        game_list_data = get_stored_game_id_list(season_year_id, date)
+        if game_list_data is not None:
+            got_data = True
+            print("getting game list for {} from local cache".format(date))
+        else:
+            # no local cache, get the game list from the web and store
+            # it for future runs
+            while (retry_count < 2) and (not got_data):
+                try:
+                    game_list = \
+                        "https://api-web.nhle.com/v1/score/" + date
+                    game_list_web_data = requests.get(game_list,
+                        timeout=30)
+                    game_list_data = game_list_web_data.json()
+                    # write the full response to the cache so the read
+                    # path returns the same shape as the web call
+                    write_game_id_list_file(season_year_id, date,
+                        game_list_data)
+                    got_data = True
+                except Exception as e:
+                    print("score API failed for {}: {}".format(date, e))
+                    retry_count += 1
+                    sleep(10)
 
-                # now for each of the games on this date, either get the new
-                # data for it from the web API, or load the data from file
-                for game in game_list_parsed_data["games"]:
-                    game_id_list.append(game["id"])
-                    stored_id_list = get_registered_game_ids_by_date(
-                        season_year_id, date)
-                    if str(game["id"]) not in stored_id_list:
-                        web_access_required = True
-                        print(
-                            str(game["id"]) + " not found in list for " + date)
+        if got_data:
 
-                if len(game_list_parsed_data["games"]) == 0:
-                    print("No data for " + date)
-                    continue
+            # now for each of the games on this date, either get the new
+            # data for it from the web API, or load the data from file
+            for game in game_list_data["games"]:
+                game_id_list.append(game["id"])
+                stored_id_list = get_registered_game_ids_by_date(
+                    season_year_id, date)
+                if str(game["id"]) not in stored_id_list:
+                    web_access_required = True
+                    print(
+                        str(game["id"]) + " not found in list for " + date)
 
-                # if we are missing any games on a date, or the date in general
-                # has never been accessed on the API, then get that data
-                if (not check_date_listed(date) or web_access_required):
+            if len(game_list_data["games"]) == 0:
+                print("No data for " + date)
 
-                    print("getting data for {} from web".format(date))
-                    database_web_parser_input_queue.put(
-                        (parse_web_match_data,
-                            (season_year_id, date, game_id_list)
-                        ))
+            # if we are missing any games on a date, or the date in general
+            # has never been accessed on the API, then get that data
+            if (not check_date_listed(date) or web_access_required):
 
-                # otherwise all the data for this date is in the local database
-                else:
-                    print("getting data for {} from local files".format(date))
-                    database_parser_input_queue.put(
-                        (parse_stored_match_data, (season_year_id, date)))
+                print("getting data for {} from web".format(date))
+                database_web_parser_input_queue.put(
+                    (parse_web_match_data,
+                        (season_year_id, date, game_id_list)
+                    ))
 
-                parsed_dates += 1
-                update_progress_text(
-                    "Checking Local Databases for missing data: {}/{}".format(
-                        parsed_dates, total_dates)
-                )
-                update_progress_bar((parsed_dates / total_dates)*100)    
-            except Exception as e:
-                print(e)
-                retry_count += 1
-                sleep(10)
+            # otherwise all the data for this date is in the local database
+            else:
+                print("getting data for {} from local files".format(date))
+                database_parser_input_queue.put(
+                    (parse_stored_match_data, (season_year_id, date)))
+
+            parsed_dates += 1
+            update_progress_text(
+                "Checking Local Databases for missing data: {}/{}".format(
+                    parsed_dates, total_dates)
+            )
+            update_progress_bar((parsed_dates / total_dates)*100)    
+        else:
+            # the score API failed for this date even after retries, skip
+            # the date so the engine does not stall on it
+            print("Skipping {} after failed score API attempts".format(date))
 
     parsed_dates = 0
     for i in range(subprocess_count):

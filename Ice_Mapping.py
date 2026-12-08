@@ -18,7 +18,7 @@ right_high_danger_zone = Polygon(((89,6),(89,-6),(69,-22),(54,-22),(54,22,),
 right_netfront_zone = Polygon(((89,6),(89,-6),(83,-6),(83,6)))
 right_distance_shot_zone = Polygon(((54,-22), (25.5,-42.5),(25.5,42.5),
     (54,22)))
-right_behind_net_zone = Polygon(((-89,6),(-100,6),(-100,-6),(-89,-6)))
+right_behind_net_zone = Polygon(((89,6),(100,6),(100,-6),(89,-6)))
 right_corners_point = Point(-89,0)
 
 class zone_id(Enum):

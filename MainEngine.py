@@ -1136,8 +1136,8 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={}):
         for process in metric_process_list:
             process.join()
 
-        print("Data Parsing Time")
-        print_time_diff(start, time.time())
+        """ print("Data Parsing Time")
+        print_time_diff(start, time.time()) """
 
 ##################### TEAM RANKING PERIOD PROCESSING ###########################
         # call any cleanup calculations required
@@ -1175,8 +1175,8 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={}):
         # combine all factors and plot the total rankings
         combine_all_team_factors()
 
-        print("Finalized Team Metrics")
-        print_time_diff(start, time.time())
+        """ print("Finalized Team Metrics")
+        print_time_diff(start, time.time()) """
         if final_date:
             print("Plot combined team metrics")
             plot_combined_team_metrics(game_types)
@@ -1340,8 +1340,8 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={}):
         if final_date:
             print("Plot Final Player Ratings")
             plot_combined_player_metrics(game_types)
-        print("Finalize Player Metrics")
-        print_time_diff(start, time.time())
+        """ print("Finalize Player Metrics")
+        print_time_diff(start, time.time()) """
 
         # now update the last ranking date to indicate we have new trends
         last_ranking_date = ranking_period[-1]
@@ -1493,8 +1493,8 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={}):
         parsed_dates += 1
         update_progress_bar((parsed_dates / len(all_ranking_periods))*100)
 
-        print("Final Recorded Date Finalization")
-        print_time_diff(start, time.time())
+        """ print("Final Recorded Date Finalization")
+        print_time_diff(start, time.time()) """
 
     # if the end of regular season add to year on year summaries
     if REG_SEASON_COMPLETE and final_date:
@@ -1674,8 +1674,8 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={}):
             "Graphs/Defensemen/total_rating/year_on_year_score.png")
         ))
 
-        print("Regular Seasons Completion Finalization")
-        print_time_diff(start, time.time())
+        """ print("Regular Seasons Completion Finalization")
+        print_time_diff(start, time.time()) """
         
     # stop all the running workers
     start = time.time()
@@ -1696,8 +1696,8 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={}):
         for file in dir[2]:
             os.remove(os.getcwd() +
                 "/Output_Files/Player_Files/Instance_Files/" + file)
-    print("played game parser cleanup")
-    print_time_diff(start, time.time())
+    """ print("played game parser cleanup")
+    print_time_diff(start, time.time()) """
             
 
 def calculate_metric_share(home_rating, away_rating) -> list:
