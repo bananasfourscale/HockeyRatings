@@ -5,13 +5,17 @@ import pandas
 import datetime
 import pytz
 from time import sleep
+from sys import stdout
 
-from User_Interface_Main import update_progress_bar, \
-    update_progress_text
+from User_Interface_Main import update_progress_bar, update_progress_text
 from Ice_Mapping import event_point_get_zone, determine_offensive_side
+from Database_Writter import check_date_listed, write_new_date_file, \
+    get_game_data, get_registered_game_ids_by_date
 
 database_parser_input_queue = Queue()
 database_parser_output_queue = Queue()
+database_web_parser_input_queue = Queue()
+database_web_parser_output_queue = Queue()
 
 
 def parse_play_by_play_penalties(home_team : str="", away_team : str="",
@@ -1286,46 +1290,59 @@ def collect_game_stats(game : dict={}) -> dict:
     return game_stats
 
 
-def parse_web_match_data(game_date : str="") -> list:
-    game_ids = []
+def parse_stored_match_data(season_year : str="",
+    game_date : str="2025-10-01") -> list:
+
     game_data = []
+    raw_game_stats = get_game_data(season_year, game_date)
+    for game in raw_game_stats:
+        game_stats = collect_game_stats(game)
+        game_stats['date'] = game_date
+        game_data.append({"date" : game_date, "game_stats" : game_stats})
+    return game_data
 
-    # get a list of all games for the date to get the ids
-    game_list = \
-        "https://api-web.nhle.com/v1/score/" + game_date
-    game_list_web_data = requests.get(game_list)
-    game_list_parsed_data = json.loads(game_list_web_data.content)
-    for game in game_list_parsed_data["games"]:
-        game_ids.append(game["id"])
 
-    # now that we have the id list, we can get the play-by-play data
+def parse_web_match_data(season_year : str="", game_date : str="",
+    game_id_list : list=[]) -> list:
+
     raw_game_stats = []
-    for id in game_ids:
-        play_by_play_list = "https://api-web.nhle.com/v1/gamecenter/" + \
-            str(id) + "/play-by-play"
-        try:
-            play_by_play_list_web_data = requests.get(play_by_play_list)
-            play_by_play_list_parsed_data = json.loads(
-                play_by_play_list_web_data.text)
-        except Exception:
-            print("Could not get play by play for {}".format(play_by_play_list))
-            print(play_by_play_list_web_data.text)
-        
-        box_score_list = "https://api-web.nhle.com/v1/gamecenter/" + \
-            str(id) + "/boxscore"
-        try:
-            box_score_list_web_data = requests.get(box_score_list)
-            box_score_list_parsed_data = json.loads(
-            box_score_list_web_data.text)
-        except Exception:
-            print("Could not get boxscore for {}".format(box_score_list))
-        raw_game_stats.append({
-            "play_by_play" : play_by_play_list_parsed_data,
-            "box_score" : box_score_list_parsed_data
-        })
-        
+    retry_count = 0
+    got_data = False
+    for id in game_id_list:
+        retry_count = 0
+        got_data = False
+        while (retry_count < 2) and not got_data:
+            play_by_play_list = "https://api-web.nhle.com/v1/gamecenter/" + \
+                str(id) + "/play-by-play"
+            box_score_list = "https://api-web.nhle.com/v1/gamecenter/" + \
+                str(id) + "/boxscore"
+            try:
+                play_by_play_list_web_data = requests.get(play_by_play_list)
+                play_by_play_list_parsed_data = json.loads(
+                    play_by_play_list_web_data.text)
+                box_score_list_web_data = requests.get(box_score_list)
+                box_score_list_parsed_data = json.loads(
+                box_score_list_web_data.text)
+                got_data = True
+            except Exception:
+                retry_count += 1
+                sleep(10)
+                print("Could not get play by play for {}; Retry: {}".format(
+                    play_by_play_list, retry_count))
+        if got_data is True:
+            raw_game_stats.append({
+                "play_by_play" : play_by_play_list_parsed_data,
+                "box_score" : box_score_list_parsed_data
+            })
+            write_new_date_file(season_year, game_date, str(id), {
+                "play_by_play" : play_by_play_list_parsed_data,
+                "box_score" : box_score_list_parsed_data
+            })
+    
+
     # now we have all the games as play-by-play data. run through each game and
     # create a dict of all used data
+    game_data = []
     for game in raw_game_stats:
         game_stats = collect_game_stats(game)
         game_stats['date'] = game_date
@@ -1348,7 +1365,7 @@ def get_game_records(season_year_id : str="") -> None:
     upcoming_playoff_matches = {}
 
     # parse the start year from the season id
-    start_year = int(str(season_year_id)[0:4])
+    start_year = int(season_year_id[0:4])
     current_date = datetime.datetime.now(pytz.timezone('America/Los_Angeles')).date()
     start_date = datetime.datetime(start_year,10,1,0,0,0).date()
     end_date = datetime.datetime(start_year+1,6,1,0,0,0).date()
@@ -1359,21 +1376,28 @@ def get_game_records(season_year_id : str="") -> None:
         end_date = datetime.datetime(current_date.year, 6, 1, 12, 0, 0, 0,
             pytz.timezone('America/Los_Angeles')).date()
     else:
-        end_date = current_date + datetime.timedelta(days=7)
+        end_date = current_date
+        # end_date = current_date + datetime.timedelta(days=7)
 
     # create a list of all dates between now and season end
     dates = pandas.date_range(start_date, end_date).to_pydatetime().tolist()
-    # dates = dates[0:30]
+    # dates = dates[30:40]
     i = 0
     for date in dates:
         dates[i] = date.strftime("%Y-%m-%d")
         i += 1
     match_parser_process_list = []
-    subprocess_count = 1
+    subprocess_count = 32
     for i in range(subprocess_count):
         match_parser_process_list.append(Process(target=worker_node,
             args=(database_parser_input_queue, database_parser_output_queue))
         )
+
+    # web processor can only have one thread because the API throttling is so
+    # heavy handed, so add that single on here
+    match_parser_process_list.append(Process(target=worker_node,
+        args=(database_web_parser_input_queue, database_web_parser_output_queue)
+    ))
     for process in match_parser_process_list:
         process.start()
 
@@ -1382,13 +1406,73 @@ def get_game_records(season_year_id : str="") -> None:
     parsed_dates = 0
     for date in dates:
 
-        # for each game on a specific date loop through
-        database_parser_input_queue.put((parse_web_match_data, ([date])))
-        sleep(0.001)
+        # get a list of all games for the date to get the ids
+        web_access_required = False
+        got_data = False
+        retry_count = 0
+        game_id_list = []
+        while (retry_count < 2) and (not got_data):
+            try:
+
+                # first attempt to get the game ids for each game on the date
+                game_list = \
+                    "https://api-web.nhle.com/v1/score/" + date
+                game_list_web_data = requests.get(game_list)
+                game_list_parsed_data = game_list_web_data.json()
+                got_data = True
+
+                # now for each of the games on this date, either get the new
+                # data for it from the web API, or load the data from file
+                for game in game_list_parsed_data["games"]:
+                    game_id_list.append(game["id"])
+                    stored_id_list = get_registered_game_ids_by_date(
+                        season_year_id, date)
+                    if str(game["id"]) not in stored_id_list:
+                        web_access_required = True
+                        print(
+                            str(game["id"]) + " not found in list for " + date)
+
+                if len(game_list_parsed_data["games"]) == 0:
+                    print("No data for " + date)
+                    continue
+
+                # if we are missing any games on a date, or the date in general
+                # has never been accessed on the API, then get that data
+                if (not check_date_listed(date) or web_access_required):
+
+                    print("getting data for {} from web".format(date))
+                    database_web_parser_input_queue.put(
+                        (parse_web_match_data,
+                            (season_year_id, date, game_id_list)
+                        ))
+
+                # otherwise all the data for this date is in the local database
+                else:
+                    print("getting data for {} from local files".format(date))
+                    database_parser_input_queue.put(
+                        (parse_stored_match_data, (season_year_id, date)))
+
+                parsed_dates += 1
+                update_progress_text(
+                    "Checking Local Databases for missing data: {}/{}".format(
+                        parsed_dates, total_dates)
+                )
+                update_progress_bar((parsed_dates / total_dates)*100)    
+            except Exception as e:
+                print(e)
+                retry_count += 1
+                sleep(10)
+
+    parsed_dates = 0
     for i in range(subprocess_count):
         database_parser_input_queue.put('STOP')
-    for i in range(subprocess_count):
-        for output_list in iter(database_parser_output_queue.get, 'STOP'):
+    database_web_parser_input_queue.put('STOP')
+    for i in range(subprocess_count + 1):
+        if i < subprocess_count:
+            queue_type = database_parser_output_queue
+        else:
+            queue_type = database_web_parser_output_queue
+        for output_list in iter(queue_type.get, 'STOP'):
 
             # if the date had no games skip to the next date
             if not(len(output_list) > 0):

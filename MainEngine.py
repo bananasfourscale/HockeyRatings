@@ -52,6 +52,7 @@ from Plotter import plot_data_set, plot_team_trend_set, plot_player_trend_set, \
     plot_player_ranking, plot_matches_ranking
 from CSV_Writer import write_out_file, update_trend_file, write_out_player_file, \
     write_out_matches_file
+from Database_Writter import get_registered_dates
 
 sigmoid_ticks = [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0]
 
@@ -1185,16 +1186,16 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={}):
             metric.update_trend(ranking_period[-1])
 
         # sort teams for absolute and average rankings
-        tuple_list = []
+        ranking_list = []
         ranking_absolutes[ranking_period[-1]] = {}
         ranking_averages[ranking_period[-1]] = {}
         for team, rating in team_total_rating.items():
-            tuple_list.append(tuple((team, rating)))
-        tuple_list.sort(key = lambda x: x[1], reverse=True)
-        for count in range(0, len(tuple_list), 1):
+            ranking_list.append(tuple((team, rating)))
+        ranking_list.sort(key = lambda x: x[1], reverse=True)
+        for count in range(0, len(ranking_list), 1):
             sum = 0
             ind = 1
-            team = tuple_list[count][0]
+            team = ranking_list[count][0]
             ranking_absolutes[ranking_period[-1]][team] = float(count + 1)
             for date in ranking_absolutes.keys():
                 if date.find('-') == -1:
@@ -1360,7 +1361,6 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={}):
             sorted_goalies = \
                 dict(sorted(goalie_total_rating.items(),
                     key=lambda item: item[1], reverse=True))
-            average_player_rating.clear()
             average_goalie_rating.clear()
             for goalie in sorted_goalies:
 
@@ -1371,8 +1371,8 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={}):
                 # player
                 if goalie_team in average_goalie_rating.keys():
 
-                    # only account for top 3 starters
-                    if average_goalie_rating[goalie_team][1] < 3:
+                    # only account for top 2 starters
+                    if average_goalie_rating[goalie_team][1] < 2:
                         average_goalie_rating[goalie_team][0] += i
                         average_goalie_rating[goalie_team][1] += 1
                 else:
@@ -1381,16 +1381,6 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={}):
 
             # now loop through the teams and add to team player rankings
             for team in average_goalie_rating:
-                if team in average_player_rating.keys():
-                    average_player_rating[team][0] += \
-                        average_goalie_rating[team][0]
-                    average_player_rating[team][1] += \
-                        average_goalie_rating[team][1]
-                else:
-                    average_player_rating[team] = [
-                        average_goalie_rating[team][0],
-                        average_goalie_rating[team][1]
-                    ]
 
                 # calculate goalie average
                 average_goalie_rating[team] = (
@@ -1414,7 +1404,7 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={}):
                 if forward_team in average_forward_rating.keys():
 
                     # only account for top 12 starters
-                    if average_forward_rating[forward_team][1] < 13:
+                    if average_forward_rating[forward_team][1] < 12:
                         average_forward_rating[forward_team][0] += i
                         average_forward_rating[forward_team][1] += 1
                 else:
@@ -1423,16 +1413,6 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={}):
 
             # now loop through the teams and add to team player rankings
             for team in average_forward_rating:
-                if team in average_player_rating.keys():
-                    average_player_rating[team][0] += \
-                        average_forward_rating[team][0]
-                    average_player_rating[team][1] += \
-                        average_forward_rating[team][1]
-                else:
-                    average_player_rating[team] = [
-                        average_forward_rating[team][0],
-                        average_forward_rating[team][1]
-                    ]
 
                 # calculate forward average
                 average_forward_rating[team] = (
@@ -1456,7 +1436,7 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={}):
                 if defenseman_team in average_defenseman_rating.keys():
 
                     # only add the player if he is in the top 6 defensemen
-                    if average_defenseman_rating[defenseman_team][1] < 7:
+                    if average_defenseman_rating[defenseman_team][1] < 6:
                         average_defenseman_rating[
                             defenseman_team][0] += i
                         average_defenseman_rating[
@@ -1467,16 +1447,6 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={}):
 
             # now loop through the teams and add to team player rankings
             for team in average_defenseman_rating:
-                if team in average_player_rating.keys():
-                    average_player_rating[team][0] += \
-                        average_defenseman_rating[team][0]
-                    average_player_rating[team][1] += \
-                        average_defenseman_rating[team][1]
-                else:
-                    average_player_rating[team] = [
-                        average_defenseman_rating[team][0],
-                        average_defenseman_rating[team][1]
-                    ]
 
                 # calculate the defensemen average
                 average_defenseman_rating[team] = \
@@ -1484,12 +1454,42 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={}):
                         average_defenseman_rating[team][1]
             
             ### All Roles ###
-            for team in average_player_rating:
-                average_player_rating[team] = average_player_rating[team][0] / \
-                    average_player_rating[team][1]
-            
+            # sort each position group so that the team with the lowest
+            # (best) average ranking is 1 and the highest (worst) is last.
+            # then average those three 1-32 rankings to get an overall
+            # roster ranking that gives each position group equal weight
+            # regardless of how many players were counted for it.
+            for ranking_dict in (average_goalie_rating,
+                    average_defenseman_rating, average_forward_rating):
+                ranking_list = []
+                for team, rating in ranking_dict.items():
+                    ranking_list.append(tuple((team, rating)))
+                ranking_list.sort(key=lambda x: x[1])
+                for count in range(0, len(ranking_list), 1):
+                    team = ranking_list[count][0]
+                    if team in average_player_rating.keys():
+                        average_player_rating[team] += (count + 1)
+                    else:
+                        average_player_rating[team] = count + 1
+                ranking_list.clear()
+
+            # now divide by the number of position groups to get the
+            # average 1-32 ranking and re-sort so the plot lists the best
+            # roster first
+            for team in average_player_rating.keys():
+                average_player_rating[team] /= 3.0
+            ranking_list = []
+            for team, rating in average_player_rating.items():
+                ranking_list.append(tuple((team, rating)))
+            ranking_list.sort(key=lambda x: x[1])
+            average_player_rating.clear()
+            for count in range(0, len(ranking_list), 1):
+                average_player_rating[ranking_list[count][0]] = \
+                    ranking_list[count][1]
+            ranking_list.clear()
+
             # now plot all averge player metrics
-            # plot_average_player_team_metrics(game_types)
+            plot_average_player_team_metrics(game_types)
         parsed_dates += 1
         update_progress_bar((parsed_dates / len(all_ranking_periods))*100)
 
@@ -1528,7 +1528,7 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={}):
             csv_writer = csv.writer(csv_write_file, delimiter=',',
                 quotechar='|', quoting=csv.QUOTE_MINIMAL)
             for row in row_list:
-                writeout = [str(SEASON)[0:4] + "-" + str(SEASON)[4:]]
+                writeout = [SEASON[0:4] + "-" + SEASON[4:]]
                 writeout.append(row[0])
                 writeout.append(divisions[row[0]])
                 writeout.append(row[1])
@@ -1571,7 +1571,7 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={}):
             csv_writer = csv.writer(csv_write_file, delimiter=',',
                 quotechar='|', quoting=csv.QUOTE_MINIMAL)
             for row in row_list:
-                writeout = [str(SEASON)[0:4] + "-" + str(SEASON)[4:]]
+                writeout = [SEASON[0:4] + "-" + SEASON[4:]]
                 writeout.append(
                     row[0].split(" ")[1] + " " + row[0].split(" ")[2])
                 writeout.append(row[2])
@@ -1614,7 +1614,7 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={}):
             csv_writer = csv.writer(csv_write_file, delimiter=',',
                 quotechar='|', quoting=csv.QUOTE_MINIMAL)
             for row in row_list:
-                writeout = [str(SEASON)[0:4] + "-" + str(SEASON)[4:]]
+                writeout = [SEASON[0:4] + "-" + SEASON[4:]]
                 writeout.append(
                     row[0].split(" ")[1] + " " + row[0].split(" ")[2])
                 writeout.append(row[2])
@@ -1658,7 +1658,7 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={}):
             csv_writer = csv.writer(csv_write_file, delimiter=',',
                 quotechar='|', quoting=csv.QUOTE_MINIMAL)
             for row in row_list:
-                writeout = [str(SEASON)[0:4] + "-" + str(SEASON)[4:]]
+                writeout = [SEASON[0:4] + "-" + SEASON[4:]]
                 writeout.append(
                     row[0].split(" ")[1] + " " + row[0].split(" ")[2])
                 writeout.append(row[2])
@@ -1731,6 +1731,8 @@ def calculate_series_predictions(game_types : str="",
     # first calculate the 4-0 odds for either team
     home_odds = total_home_rating**4
     away_odds = total_away_rating**4
+    home_combined_odds = home_odds
+    away_combined_odds = away_odds
     print("4-0 Odds:\n\t{} - {}\n\t{} - {}".format(home_team, home_odds,
         away_team, away_odds))
     
@@ -1742,6 +1744,8 @@ def calculate_series_predictions(game_types : str="",
     away_odds = (
         five_choose_four * (total_away_rating**4) * (total_home_rating*1)
     )
+    home_combined_odds += home_odds
+    away_combined_odds += away_odds
     print("4-1 Odds:\n\t{} - {}\n\t{} - {}".format(home_team, home_odds,
         away_team, away_odds))
 
@@ -1753,6 +1757,8 @@ def calculate_series_predictions(game_types : str="",
     away_odds = (
         six_choose_four * (total_away_rating**4) * (total_home_rating**2)
     )
+    home_combined_odds += home_odds
+    away_combined_odds += away_odds
     print("4-2 Odds:\n\t{} - {}\n\t{} - {}".format(home_team, home_odds,
         away_team, away_odds))
 
@@ -1764,8 +1770,13 @@ def calculate_series_predictions(game_types : str="",
     away_odds = (
         seven_choose_four * (total_away_rating**4) * (total_home_rating**3)
     )
+    home_combined_odds += home_odds
+    away_combined_odds += away_odds
     print("4-3 Odds:\n\t{} - {}\n\t{} - {}".format(home_team, home_odds,
         away_team, away_odds))
+    
+    print("Combined Odds:\n\t{} - {}\n\t{} - {}".format(
+        home_team, home_combined_odds, away_team, away_combined_odds))
 
 
 def run_upcoming_game_parser_engine(game_types : str="R", game_list : dict={})\
@@ -2105,13 +2116,14 @@ if __name__ == "__main__":
     REG_SEASON_COMPLETE = False
     TREND_FREQUENCY = 0
     TREND_DAY = 5
-    SEASON = 20252026
+    SEASON = "20262027"
 
     # construct the main GUI window
     main_window = get_main_window()
     height=main_window.winfo_screenheight()/2
     width=main_window.winfo_screenwidth()/2
     main_window.geometry('{}x{}'.format(int(width), int(height)))
+    get_registered_dates()
 
     # create the main welcome frame
     construct_main_menu(gather_match_records, run_main_engine)

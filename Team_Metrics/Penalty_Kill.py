@@ -57,9 +57,12 @@ class Penalty_Kill(Team_Metric):
 
         # divide by sample size of pk chances rather than games played
         for team in self.base_rating.keys():
-            self.final_rating[team] = (
-                self.base_rating[team] / self.pk_chances[team]
-            )
+            if self.pk_chances[team] > 0:
+                self.final_rating[team] = (
+                    self.base_rating[team] / self.pk_chances[team]
+                )
+            else:
+                self.final_rating[team] = 0
 
     
     def get_uncorrected_print_args(self, prefix : str="") -> list:

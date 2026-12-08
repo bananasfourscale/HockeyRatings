@@ -324,6 +324,20 @@ class Recent_Form(Team_Metric):
         }
         arg_list.append(arg_dict.copy())
 
+        # final rating
+        data_file_name = "{}_{}_base.csv".format(prefix, self.name)
+        arg_dict = {
+            "data_file_name" :
+                "Output_Files/Team_Files/Instance_Files/" + data_file_name,
+            "title_args" : ["Team", self.name + " Base"],
+            "data_dict" : self.final_rating,
+            "graph_name" : 
+                "Graphs/Teams/{}/{}_base.png".format(self.name,
+                    prefix + self.name),
+            "ascending_order" : False,
+        }
+        arg_list.append(arg_dict.copy())
+
         return arg_list
     
 
@@ -454,7 +468,7 @@ class Recent_Form(Team_Metric):
             "data_dict" : self.final_rating,
             "graph_name" : 
                 "Graphs/Teams/{}/{}_corrected.png".format(self.name,
-                    prefix + "final"),
+                    prefix + self.name),
             "ascending_order" : False,
         }
         arg_list.append(arg_dict.copy())

@@ -123,6 +123,11 @@ def plot_data_set(csv_file : str = "", axis : list = [],
         plotter.ylim(lower_bound, upper_bound)
     if len(tick_set) > 0:
         plotter.yticks(tick_set)
+    
+    # add average line
+    plotter.axhline(plot_data[axis[1]].mean(), color='black', linewidth=2)
+
+    # save the plot and then clear the settings so the next plot is clean
     plotter.savefig(image_file)
     plotter.clf()
     plotter.close()
@@ -256,9 +261,46 @@ def plot_matches_ranking(csv_file : str = "", axis : list = [],
     chart_title = csv_file.split("/")[-1].split(".")[0]
     chart_title = chart_title + "\n" + odds_list
 
-    # make player plots horizontal bar plots
+    # for these plots, because they are stacked, we don't want the colors to be
+    # too similar or visibility will be limited.
+    home_color = team_color_hex_codes[axis[0]]
+    home_red = int(home_color[1:3], 16)
+    home_green = int(home_color[3:5], 16)
+    home_blue = int(home_color[5:-1], 16)
+    
+    away_color = team_color_hex_codes[axis[1]]
+    away_red = int(away_color[1:3], 16)
+    away_green = int(away_color[3:5], 16)
+    away_blue = int(away_color[5:], 16)
+
+    red_diff = abs(home_red - away_red)
+    green_diff = abs(home_green - away_green)
+    blue_diff = abs(home_blue - away_blue)
+
+    red_diff /= 255
+    green_diff /= 255
+    blue_diff /= 255
+
+    color_diff = (red_diff + green_diff + blue_diff) / 3
+
+    if color_diff < 0.15:
+        prev_away_color = away_color
+        away_red = 255 - home_red
+        away_green = 255 - home_green
+        away_blue = 255 - home_blue
+        away_color = "#{:02x}{:02x}{:02x}".format(away_red, away_green, 
+            away_blue)
+        print(
+            "{} color ({}) and {} color ({}), too similar.".format(
+                axis[0], home_color, axis[1], prev_away_color)
+            + " Chaning {} color to: {}".format(axis[1], away_color)
+        )
+        print("diff = {}".format(color_diff))
+
+
+    # make match plots stacked horizontal bar plots
     plot_data.set_index('Rating').plot(kind='barh', stacked=True,
-        color=[team_color_hex_codes[axis[0]], team_color_hex_codes[axis[1]]],
+        color=[home_color, away_color],
         figsize=(20, num_games/2), title=chart_title, xticks=tick_set,
         xlim=(-0.1, 1.1))
 
