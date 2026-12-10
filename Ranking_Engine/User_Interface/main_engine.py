@@ -15,19 +15,15 @@ from Ranking_Engine.User_Interface.main_window import get_main_window, get_widge
     construct_main_menu, add_progress_frame, close_progress_frame, \
     display_error_window, update_progress_text, update_progress_bar
 
-from Ranking_Engine.Metrics.League.shooting_percentage import \
-    shooting_percentage_get_shpct_by_zone_get_dict, \
-    shooting_percentage_get_shots_dict, shooting_percentage_get_goals_dict, \
-    shooting_percentage_add_match_data, \
-    shooting_percentage_calculate_league_values
-
 # import all custom team modules for statistical analysis
 from Ranking_Engine.Metrics.Team.clutch import Clutch
+from Ranking_Engine.Metrics.Team.finishing import Finishing
 from Ranking_Engine.Metrics.Team.goal_differential import Goal_Differential
 from Ranking_Engine.Metrics.Team.penalty_kill import Penalty_Kill
 from Ranking_Engine.Metrics.Team.power_play import Power_Play
 from Ranking_Engine.Metrics.Team.recent_form import Recent_Form
 from Ranking_Engine.Metrics.Team.shot_differential import Shot_Differential
+from Ranking_Engine.Metrics.Team.shot_quality import Shot_Quality
 from Ranking_Engine.Metrics.Team.strength_of_schedule import Strength_of_Schedule
 
 # import all custom player modules for statistical analysis
@@ -50,7 +46,8 @@ from Ranking_Engine.Configuration.weights import team_weights, goalie_weights, \
     forward_weights, defenseman_weights, divisions, \
     EYE_TEST_WEIGHT
 from Ranking_Engine.Vizualize.plotter import plot_data_set, plot_team_trend_set, \
-    plot_player_trend_set, plot_player_ranking, plot_matches_ranking
+    plot_player_trend_set, plot_player_ranking, plot_matches_ranking, \
+    plot_quadrant_set
 from Ranking_Engine.Data_Base.csv_writer import write_out_file, update_trend_file, \
     write_out_player_file, write_out_matches_file
 from Ranking_Engine.Data_Base.data_base_writter import get_registered_dates
@@ -95,75 +92,6 @@ upcoming_matches = {}
 
 upcoming_playoff_matches = {}
 
-expected_goals_by_zone = {
-    "neutral_zone" : 0.0,
-    "distance" : 0.0,
-    "high_danger" : 0.0,
-    "netfront" : 0.0,
-    "behind_net": 0.0,
-    "corners" : 0.0,
-    "outside" : 0.0,
-}
-
-# Module-level queue names. These are stable references that the low-level
-# functions read throughout the engine (parse/plot workers), so we do NOT pass
-# them around as arguments. Each engine run needs *fresh* queues though, because
-# once the workers are joined the queues' handles are closed and a second run
-# (another button press) would otherwise hit closed pipes and leak semaphores.
-# The two helpers below swap in new Queue() objects under the same names, and
-# close() the previous run's queues so the resource_tracker does not report
-# thousands of leaked semaphores at shutdown.
-match_input_queue = Queue()
-match_output_queue = Queue()
-plotting_queue = Queue()
-dummy_queue = Queue()
-plots_count = 0
-
-
-def reset_engine_queues() -> None:
-    """Give this run a fresh set of queues, closing the previous run's.
-
-    Rebinds the four module-level queue names to brand-new Queue() objects so
-    every function that reads them (by name) transparently uses the fresh
-    queues. The old queues are closed first to release their semaphore handles
-    now that the previous run's workers have all been joined.
-    """
-    global match_input_queue, match_output_queue
-    global plotting_queue, dummy_queue
-
-    for old_queue in (match_input_queue, match_output_queue,
-                      plotting_queue, dummy_queue):
-        old_queue.close()
-
-    match_input_queue = Queue()
-    match_output_queue = Queue()
-    plotting_queue = Queue()
-    dummy_queue = Queue()
-
-
-def close_engine_queues() -> None:
-    """Close the current run's queues once its workers are all joined.
-
-    Call at the end of a run. Closing releases each queue's semaphore handles
-    in this process so the multiprocessing resource_tracker does not flag them
-    as leaked at shutdown. A later run calls reset_engine_queues() to get fresh
-    ones under the same names.
-    """
-    global match_input_queue, match_output_queue
-    global plotting_queue, dummy_queue
-
-    match_input_queue.close()
-    match_output_queue.close()
-    plotting_queue.close()
-    dummy_queue.close()
-
-class Metric_Order(Enum):
-    CLUTCH = 0
-    DEFENSIVE = 1
-    OFFENSIVE = 2
-    RECENT = 3
-    SOS = 4
-    TOTAL = 5
 
 class Team_Selection(Enum):
     HOME = 0
@@ -177,9 +105,12 @@ power_play_metric = Power_Play()
 recent_form_metric = Recent_Form()
 shot_differential_metric = Shot_Differential()
 strength_of_schedule_metric = Strength_of_Schedule()
+finishing_metric = Finishing()
+shot_quality_metric = Shot_Quality()
 
-team_metrics = [clutch_metric, goal_differential_metric, penalty_kill_metric,
-    power_play_metric, recent_form_metric, shot_differential_metric,
+team_metrics = [clutch_metric, finishing_metric, goal_differential_metric,
+    penalty_kill_metric, power_play_metric, recent_form_metric,
+    shot_differential_metric, shot_quality_metric,
     strength_of_schedule_metric]
 
 utilization_metric = Utilization()
@@ -494,7 +425,7 @@ def parse_play_by_play_data(match_data : dict={}, relative_metrics : list=[]):
     
 
 def run_match_parser(match_dates : list=[], ranking_date : str="",
-    matches_list : list=[]) -> None:
+    matches_list : list=[], match_input_queue=None) -> None:
 
     # get all the different parsed trend data dictionaries
     for date in match_dates:
@@ -579,11 +510,10 @@ def run_match_parser(match_dates : list=[], ranking_date : str="",
                 (match, trends_by_date)))
             match_input_queue.put((parse_player_match_data,
                 (match, trends_by_date, [goalies, forwards, defensemen])))
-            # match_input_queue.put((parse_play_by_play_data,
-            #     (match, trends_by_date)))
             
 
-def plot_uncorrected_team_metrics(game_types : str="R") -> None:
+def plot_uncorrected_team_metrics(game_types : str="R",
+    plotting_queue=None) -> None:
     if game_types == "R":
         prefix = "Reg_Season_"
     else:
@@ -606,7 +536,8 @@ def plot_uncorrected_team_metrics(game_types : str="R") -> None:
             )))
 
 
-def plot_corrected_team_metrics(game_types : str="R") -> None:
+def plot_corrected_team_metrics(game_types : str="R",
+    plotting_queue=None) -> None:
     if game_types == "R":
         prefix = "Reg_Season_"
     else:
@@ -627,9 +558,10 @@ def plot_corrected_team_metrics(game_types : str="R") -> None:
                 data_set["title_args"], 0.0, 0.0, [], data_set["graph_name"],
                 data_set["ascending_order"]
             )))
-    
 
-def plot_combined_team_metrics(game_types : str="R") -> None:
+
+def plot_combined_team_metrics(game_types : str="R", plotting_queue=None) \
+                                                                        -> None:
     if game_types == "R":
         prefix = "Reg_Season_"
     else:
@@ -649,7 +581,7 @@ def plot_combined_team_metrics(game_types : str="R") -> None:
         ))))
     
 
-def plot_trend_team_metrics(game_types : str="R") -> None:
+def plot_trend_team_metrics(game_types : str="R", plotting_queue=None) -> None:
     if game_types == "R":
         prefix = "Reg_Season_"
     else:
@@ -714,9 +646,31 @@ def plot_trend_team_metrics(game_types : str="R") -> None:
         "Graphs/Teams/Final_Rating_Score/{}rating_score_trend.png".format(
             prefix
         ))))
+
+
+def plot_supplimental_team_metrics(game_types : str="R", plotting_queue=None) \
+                                                                        -> None:
+    if game_types == "R":
+        prefix = "Reg_Season_"
+    else:
+        prefix = "Post_Season_"
+
+    plotting_queue.put((plot_quadrant_set,
+        ("Output_Files/Team_Files/Instance_Files/{}finishing_corrected.csv".format(
+            prefix
+        ),
+        "Output_Files/Team_Files/Instance_Files/{}shot_quality_corrected.csv".format(
+            prefix
+        ),
+        "Finishing", "Shot Quality", "Finishing vs Shot Quality",
+        "Graphs/Teams/Supplimental/{}finishing_vs_shot_quality.png".format(
+            prefix
+        ) 
+    )))
     
 
-def plot_average_player_team_metrics(game_types : str="R") -> None:
+def plot_average_player_team_metrics(game_types : str="R",
+    plotting_queue=None) -> None:
     if game_types == "R":
         prefix = "Reg_Season_"
     else:
@@ -775,7 +729,8 @@ def plot_average_player_team_metrics(game_types : str="R") -> None:
         "Output_Files/Team_Files/Instance_Files/{}AvgPlayer.csv".format(prefix),
         ["Team", "Average Player"], average_player_rating)
     plotting_queue.put((plot_data_set,
-        ("Output_Files/Team_Files/Instance_Files/{}AvgPlayer.csv".format(prefix),
+        ("Output_Files/Team_Files/Instance_Files/{}AvgPlayer.csv".format(
+            prefix),
         ["Team", "Average Player"], 0.0, 0.0, [],
         "Graphs/Teams/Average_Player_Ratings/{}".format(prefix) +
             "average_player_rating.png",
@@ -783,7 +738,8 @@ def plot_average_player_team_metrics(game_types : str="R") -> None:
     ))
 
 
-def plot_uncorrected_player_metrics(game_types : str="R") -> None:
+def plot_uncorrected_player_metrics(game_types : str="R",
+    plotting_queue=None) -> None:
     if game_types == "R":
         prefix = "Reg_Season_"
     else:
@@ -845,7 +801,8 @@ def plot_uncorrected_player_metrics(game_types : str="R") -> None:
             )))
 
 
-def plot_corrected_player_metrics(game_types : str="R") -> None:
+def plot_corrected_player_metrics(game_types : str="R",
+    plotting_queue=None) -> None:
     if game_types == "R":
         prefix = "Reg_Season_"
     else:
@@ -1058,7 +1015,9 @@ def scale_all_defense_data() -> None:
         utilization_metric.get_final_rating_dict("D"))
     
 
-def run_played_game_parser_engine(game_types : str="R", game_list : dict={}):
+def run_played_game_parser_engine(game_types : str="R", game_list : dict={},
+    match_input_queue=None, match_output_queue=None,
+    plotting_queue=None, dummy_queue=None):
 
     # loop through all gathered match dates until we have parsed all data
     sorted_date_list = sorted(game_list)
@@ -1120,12 +1079,13 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={}):
             process.start()
 
         # feed in matches until all those in the current date have been parsed
-        run_match_parser(ranking_period, last_ranking_date, game_list)
-    
+        run_match_parser(ranking_period, last_ranking_date, game_list,
+            match_input_queue)
+
         # let the metric workers know there are no more matches
         for i in range(subprocess_count):
             match_input_queue.put('STOP')
-    
+
         # keep reading the metric output queue until all data is returned
         for i in range(subprocess_count):
             for output_list in iter(match_output_queue.get, 'STOP'):
@@ -1168,12 +1128,7 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={}):
                             defensemen_metrics['utilization'][defenseman][
                                 'team']
                         )
-                        
-                elif "play_by_play_data" in output_list.keys():
-                    shooting_percentage_add_match_data(
-                        output_list["play_by_play_data"]["shots"],
-                        output_list["play_by_play_data"]["goals"])
-                        
+
                 # teams
                 else:
                     metric_data = output_list["team_data"]
@@ -1182,11 +1137,6 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={}):
 
         for process in metric_process_list:
             process.join()
-        # NOTE: do NOT close match_input_queue / match_output_queue here. This
-        # loop runs once per date window and reuses the same two queues (with
-        # fresh workers) for every window, so they must stay open until the end
-        # of the whole run. They are closed alongside the plotting queues below,
-        # after the final date window's workers have joined.
 
         """ print("Data Parsing Time")
         print_time_diff(start, time.time()) """
@@ -1211,7 +1161,7 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={}):
 
             # write out any plots before sigmoid correction
             print("Plot Team data before correction")
-            plot_uncorrected_team_metrics(game_types)
+            plot_uncorrected_team_metrics(game_types, plotting_queue)
 
         # apply sigmoid correction for each Team Metric
         for metric in team_metrics:
@@ -1222,7 +1172,7 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={}):
         # write out any plots after sigmoid correction
         if final_date:
             print("Plot Team data after correction")
-            plot_corrected_team_metrics(game_types)
+            plot_corrected_team_metrics(game_types, plotting_queue)
 
         # combine all factors and plot the total rankings
         combine_all_team_factors()
@@ -1231,7 +1181,7 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={}):
         print_time_diff(start, time.time()) """
         if final_date:
             print("Plot combined team metrics")
-            plot_combined_team_metrics(game_types)
+            plot_combined_team_metrics(game_types, plotting_queue)
 
         ### Update any trend sets if on ranking date ###
         for metric in team_metrics:
@@ -1257,7 +1207,7 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={}):
                     ind += 1
             sum /= ind
             ranking_averages[ranking_period[-1]][team] = float(sum)
-        
+
         # final rating
         total_rating_trend[ranking_period[-1]] = {}
         for team in team_total_rating.keys():
@@ -1278,7 +1228,7 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={}):
         scale_all_defense_data()
         if final_date:
             print("Plot Player data before correction")
-            plot_uncorrected_player_metrics(game_types)
+            plot_uncorrected_player_metrics(game_types, plotting_queue)
 
         # Goalies
         for metric in goalie_metrics_list:
@@ -1299,7 +1249,7 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={}):
                     component["asccending"])
         if final_date:
             print("Plot Player data after correction")
-            plot_corrected_player_metrics(game_types)
+            plot_corrected_player_metrics(game_types, plotting_queue)
 
         ### combine metrics to overall score and plot ###
         # Goalies
@@ -1357,7 +1307,7 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={}):
                 forward_total_rating[forward] += (
                     forward_total_rating[forward] * EYE_TEST_WEIGHT
                 )
-            
+
         # Defense
         for defensemen in utilization_metric.get_final_rating_dict("D").keys():
             defensemen_total_rating[defensemen] = (
@@ -1404,7 +1354,8 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={}):
             start = time.time()
 
             ############## TEAMS ##############
-            plot_trend_team_metrics(game_types)
+            plot_trend_team_metrics(game_types, plotting_queue)
+            plot_supplimental_team_metrics(game_types, plotting_queue)
             
             ################ PLAYERS ###############
             # sort players into team rosters
@@ -1541,7 +1492,7 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={}):
             ranking_list.clear()
 
             # now plot all averge player metrics
-            plot_average_player_team_metrics(game_types)
+            plot_average_player_team_metrics(game_types, plotting_queue)
         parsed_dates += 1
         update_progress_bar((parsed_dates / len(all_ranking_periods))*100)
 
@@ -1737,14 +1688,7 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={}):
     for process in plotting_process_list:
         process.join()
 
-    # NOTE: do NOT close the engine queues here. run_played_game_parser_engine
-    # is called once per phase (regular season "R", then playoffs "P"), and each
-    # call reuses the same module-level queues with fresh workers. Closing them
-    # at the end of one call would leave the next call writing to closed
-    # queues. The queues are closed exactly once, at the end of run_main_engine
-    # (and on its early-return path), via close_engine_queues().
-
-    # remove all the instance files to save clutter
+    # # remove all the instance files to save clutter
     for dir in \
         os.walk(os.getcwd() + "/Output_Files/Team_Files/Instance_Files"):
         for file in dir[2]:
@@ -1782,11 +1726,11 @@ def calculate_series_predictions(game_types : str="",
     # doing a special case were the 4th win by either team ends the set
     # print("Base Odds:\n\t{} - {}\n\t{} - {}".format(
     #     home_team, total_home_rating, away_team, total_away_rating))
-    
+
     # if its a regular season game just calculate base odds
     if game_types == "R":
         return
-    
+
     # first calculate the 4-0 odds for either team
     home_odds = total_home_rating**4
     away_odds = total_away_rating**4
@@ -1794,7 +1738,7 @@ def calculate_series_predictions(game_types : str="",
     away_combined_odds = away_odds
     print("4-0 Odds:\n\t{} - {}\n\t{} - {}".format(home_team, home_odds,
         away_team, away_odds))
-    
+
     # calculate 4-1 odds
     five_choose_four = 5 - 1
     home_odds = (
@@ -2102,87 +2046,114 @@ def gather_match_records():
 def run_main_engine():
     freeze_support()
 
-    # Fresh queues for this run (and closes the previous run's, if any).
-    reset_engine_queues()
+    # Create this run's worker queues as LOCAL variables and rebind the module
+    # names to them so every nested function (run_played_game_parser_engine,
+    # run_match_parser, the plot_* helpers) that reads them by name uses these
+    # fresh queues. They are NOT module-level Queue() objects: under forkserver
+    # a module-level Queue() is created at import time and every worker child
+    # (32 per ranking period, plus the plotters) re-imports this module, so each
+    # child would instantiate its own copy of the queues and their semaphores,
+    # which the parent never closes -- the "leaked semaphore" warning. Local
+    # queues created once here and closed in the finally below avoid that.
+    match_input_queue = Queue()
+    match_output_queue = Queue()
+    plotting_queue = Queue()
+    dummy_queue = Queue()
 
     eye_test_file_name = get_widget('eye-test-entry').get()
     if (parse_eye_test_file(eye_test_file_name)):
         display_error_window("Invalid Eye Test File Path", -1)
-        # We already reset (created fresh) queues above, so close them before
-        # bailing out, otherwise the resource_tracker flags them as leaked.
-        close_engine_queues()
+        
+        # We created fresh queues above, so close them before bailing out,
+        # otherwise the resource_tracker flags them as leaked.
+        match_input_queue.close()
+        match_output_queue.close()
+        plotting_queue.close()
+        dummy_queue.close()
         return
 
-    # automatically determine if the season is over based on the number of
-    # unplayed matched found
-    if len(upcoming_matches) == 0:
-        print("Season Complete, Adding End Year Rankings\n")
-        REG_SEASON_COMPLETE = True
+    # try/finally so the four queues are closed on EVERY exit path (success or
+    # exception) -- an exception during any phase would otherwise jump past the
+    # close and leave the semaphores registered with the resource_tracker.
+    try:
+        # automatically determine if the season is over based on the number of
+        # unplayed matched found
+        if len(upcoming_matches) == 0:
+            print("Season Complete, Adding End Year Rankings\n")
+            REG_SEASON_COMPLETE = True
 
-    # if regular season games have been played then run post processing on those
-    if len(regular_season_matches) > 0:
-        add_progress_frame()
-        update_progress_text("Running Regular Season Match Engine: ")
-        print("Running Regular Season Post Process\n")
-        run_played_game_parser_engine("R", regular_season_matches)
-        close_progress_frame()
+        # if regular season games have been played then run post processing on
+        # those
+        if len(regular_season_matches) > 0:
+            add_progress_frame()
+            update_progress_text("Running Regular Season Match Engine: ")
+            print("Running Regular Season Post Process\n")
+            run_played_game_parser_engine("R", regular_season_matches,
+                match_input_queue, match_output_queue, plotting_queue,
+                dummy_queue)
+            close_progress_frame()
 
-    # upcoming match parser
-    if len(upcoming_matches) > 0:
-        print("Running Regular Season Match Predicter")
-        run_upcoming_game_parser_engine("R", upcoming_matches)
+        # upcoming match parser
+        if len(upcoming_matches) > 0:
+            print("Running Regular Season Match Predicter")
+            run_upcoming_game_parser_engine("R", upcoming_matches)
 
-    # upcoming playoff games based on regular season for sample size reasons
-    if len(upcoming_playoff_matches) > 0:
-        print("Running Post Season Match Predicter")
-        run_upcoming_game_parser_engine("P", upcoming_playoff_matches)
+        # upcoming playoff games based on regular season for sample size reasons
+        if len(upcoming_playoff_matches) > 0:
+            print("Running Post Season Match Predicter")
+            run_upcoming_game_parser_engine("P", upcoming_playoff_matches)
 
-    # reset all stats to just isolate post season.
-    for metric in team_metrics:
-        metric.reset_ratings()
+        # reset all stats to just isolate post season.
+        for metric in team_metrics:
+            metric.reset_ratings()
 
-    blocked_shots_metric.reset_ratings()
-    contributing_games_metric.reset_ratings()
-    discipline_metric.reset_ratings()
-    hitting_metric.reset_ratings()
-    multipoint_game_metric.reset_ratings()
-    plus_minus_metric.reset_ratings()
-    utilization_metric.reset_ratings()
-    total_points_metric.reset_ratings()
-    turnovers_metric.reset_ratings()
+        blocked_shots_metric.reset_ratings()
+        contributing_games_metric.reset_ratings()
+        discipline_metric.reset_ratings()
+        hitting_metric.reset_ratings()
+        multipoint_game_metric.reset_ratings()
+        plus_minus_metric.reset_ratings()
+        utilization_metric.reset_ratings()
+        total_points_metric.reset_ratings()
+        turnovers_metric.reset_ratings()
 
-    goals_against_metric.reset_ratings()
-    save_consistency_metric.reset_ratings()
-    save_percentage_metric.rating_reset()
+        goals_against_metric.reset_ratings()
+        save_consistency_metric.reset_ratings()
+        save_percentage_metric.rating_reset()
 
-    team_total_rating.clear()
-    goalie_total_rating.clear()
-    forward_total_rating.clear()
-    defensemen_total_rating.clear()
+        team_total_rating.clear()
+        goalie_total_rating.clear()
+        forward_total_rating.clear()
+        defensemen_total_rating.clear()
 
-    goalie_teams.clear()
-    forward_teams.clear()
-    defensemen_teams.clear()
+        goalie_teams.clear()
+        forward_teams.clear()
+        defensemen_teams.clear()
 
-    REG_SEASON_COMPLETE = False
+        REG_SEASON_COMPLETE = False
 
-    # if playoffs have started then run post processing on those games
-    start = time.time()
-    if len(playoff_matches) > 0 :
-        add_progress_frame()
-        print("Running Post Season Post Process\n")
-        run_played_game_parser_engine("P", playoff_matches)
-        close_progress_frame()
+        # if playoffs have started then run post processing on those games
+        start = time.time()
+        if len(playoff_matches) > 0 :
+            add_progress_frame()
+            print("Running Post Season Post Process\n")
+            run_played_game_parser_engine("P", playoff_matches,
+                match_input_queue, match_output_queue, plotting_queue,
+                    dummy_queue)
+            close_progress_frame()
 
-    # if there are matches in the schedule that are still upcoming then process
-    print_time_diff(start, time.time())
-
-    # All engine phases are done and every worker has been joined. Release the
-    # four engine queues' semaphore handles now (exactly once per run) so the
-    # multiprocessing resource_tracker does not flag them as leaked at
-    # shutdown. The next button-press calls reset_engine_queues() for fresh
-    # ones, so GUI re-runs keep working.
-    close_engine_queues()
+            # if there are matches in the schedule that are still upcoming then process
+            print_time_diff(start, time.time())
+    finally:
+        # All engine phases are done (or an exception unwound them) and every
+        # worker has been joined. Release the four engine queues' semaphore
+        # handles exactly once per run so the multiprocessing resource_tracker
+        # does not flag them as leaked at shutdown. The next button-press
+        # creates fresh ones, so GUI re-runs keep working.
+        match_input_queue.close()
+        match_output_queue.close()
+        plotting_queue.close()
+        dummy_queue.close()
 
 # Module-level globals. These are read throughout the engine (season parsing,
 # trend scheduling, end-of-season post-processing) and were previously set in

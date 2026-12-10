@@ -8,6 +8,27 @@ import matplotlib
 matplotlib.use('QtAgg')
 from matplotlib import pyplot as plotter
 
+# Dark cool-grey background for every graph.  figure.facecolor is the outer
+# area (the frame around the plot), axes.facecolor is the inner plot area.
+# Both are set to the same tone so the whole image reads as one consistent
+# colour.  At this darkness the default black text and gridlines would
+# disappear, so every text/line element is explicitly set to white:
+#   text.color      - the figure title and legends
+#   axes.labelcolor - the X / Y axis labels ("Shot Quality", "Finishing")
+#   axes.edgecolor  - the box border around the plot
+#   xtick/ytick     - the tick numbers on both axes
+#   grid.color      - the dashed gridlines
+# The quadrant plot's per-dot labels already pick white/black via _is_dark(),
+# so they need no change here.
+plotter.rcParams['figure.facecolor']  = '#3a3f45'
+plotter.rcParams['axes.facecolor']    = '#3a3f45'
+plotter.rcParams['text.color']        = 'white'
+plotter.rcParams['axes.labelcolor']   = 'white'
+plotter.rcParams['axes.edgecolor']    = 'white'
+plotter.rcParams['xtick.color']       = 'white'
+plotter.rcParams['ytick.color']       = 'white'
+plotter.rcParams['grid.color']        = 'white'
+
 team_color_hex_codes = {
     'Anaheim Ducks' : "#F47A38",
     'Arizona Coyotes' : "#8C2633",
@@ -89,6 +110,102 @@ team_color_hex_codes = {
     'Jets' : "#8E9090",
     'Utah Hockey Club' : "#69B3E7",
     'Mammoth' : "#69B3E7"
+}
+
+# ---------------------------------------------------------------------------
+# team_tricode_map
+# ---------------------------------------------------------------------------
+# Tri-code lookup for any graph that wants short labels.  Both the full
+# team name AND the API short name ("nic-name") are keyed to the same NHL
+# Network three-letter tri-code, so the lookup works no matter which name
+# format the incoming CSV carries.  If a team is missing from the map the
+# fallback in plot_quadrant_set is the full team name.
+#
+# Full name          Short name        Tri-code
+# ------------     ----------------   --------
+team_tricode_map = {
+    # full name
+    'Anaheim Ducks' : 'ANA',
+    'Arizona Coyotes' : 'UTA',
+    'Boston Bruins' : 'BOS',
+    'Buffalo Sabres' : 'BUF',
+    'Calgary Flames' : 'CGY',
+    'Carolina Hurricanes' : 'CAR',
+    'Chicago Blackhawks' : 'CHI',
+    'Colorado Avalanche' : 'COL',
+    'Columbus Blue Jackets' : 'CBJ',
+    'Dallas Stars' : 'DAL',
+    'Detroit Red Wings' : 'DET',
+    'Edmonton Oilers' : 'EDM',
+    'Florida Panthers' : 'FLA',
+    'Los Angeles Kings' : 'LAK',
+    'Minnesota Wild' : 'MIN',
+    'Montréal Canadiens' : 'MTL',
+    'Nashville Predators' : 'NSH',
+    'New Jersey Devils' : 'NJD',
+    'New York Islanders' : 'NYI',
+    'New York Rangers' : 'NYR',
+    'Ottawa Senators' : 'OTT',
+    'Philadelphia Flyers' : 'PHI',
+    'Pittsburgh Penguins' : 'PIT',
+    'San Jose Sharks' : 'SJS',
+    'Seattle Kraken' : 'SEA',
+    'St. Louis Blues' : 'STL',
+    'Tampa Bay Lightning' : 'TBL',
+    'Toronto Maple Leafs' : 'TOR',
+    'Vancouver Canucks' : 'VAN',
+    'Vegas Golden Knights' : 'VGK',
+    'Washington Capitals' : 'WSH',
+    'Winnipeg Jets' : 'WPG',
+    # API short names (nic-names)
+    'Ducks' : 'ANA',
+    'Coyotes' : 'UTA',
+    'Bruins' : 'BOS',
+    'Sabres' : 'BUF',
+    'Flames' : 'CGY',
+    'Hurricanes' : 'CAR',
+    'Blackhawks' : 'CHI',
+    'Avalanche' : 'COL',
+    'Blue Jackets' : 'CBJ',
+    'Stars' : 'DAL',
+    'Red Wings' : 'DET',
+    'Oilers' : 'EDM',
+    'Panthers' : 'FLA',
+    'Kings' : 'LAK',
+    'Wild' : 'MIN',
+    'Canadiens' : 'MTL',
+    'Predators' : 'NSH',
+    'Devils' : 'NJD',
+    'Islanders' : 'NYI',
+    'Rangers' : 'NYR',
+    'Senators' : 'OTT',
+    'Flyers' : 'PHI',
+    'Penguins' : 'PIT',
+    'Sharks' : 'SJS',
+    'Kraken' : 'SEA',
+    'Blues' : 'STL',
+    'Lightning' : 'TBL',
+    'Maple Leafs' : 'TOR',
+    'Canucks' : 'VAN',
+    'Golden Knights' : 'VGK',
+    'Capitals' : 'WSH',
+    'Jets' : 'WPG',
+    'Utah Hockey Club' : 'UTA',
+    'Mammoth' : 'UTA',
+    # legacy / expansion-era names
+    'Phoenix Coyotes' : 'UTA',
+    'Atlanta Thrashers' : 'ATL',
+    'Winnipeg Jets (1979)' : 'WPG',
+    'Hartford Whalers' : 'HFD',
+    'Quebec Nordiques' : 'QUE',
+    'Minnesota North Stars' : 'MNS',
+    'Colorado Rockies' : 'COL',
+    'Atlanta Flames' : 'ATL',
+    'Kansas City Scouts' : 'KCS',
+    'California Golden Seals' : 'CGS',
+    'Oakland Seals' : 'OAK',
+    'Cleveland Barons' : 'CLE',
+    'St Louis Blues' : 'STL',
 }
 
 
@@ -311,3 +428,144 @@ def plot_matches_ranking(csv_file : str = "", axis : list = [],
     plotter.savefig(image_file, bbox_inches='tight')
     plotter.clf()
     plotter.close()
+
+# ---------------------------------------------------------------------------
+# plot_quadrant_set
+# ---------------------------------------------------------------------------
+# A generic two-axis "quadrant dot" graph.  Every point is a labelled dot
+# (the label sits inside the dot, so the dot is sized large enough to fit
+# the text) coloured by the existing team palette.  Dot labels use tri-codes
+# by default (ANA, BOS, …) because full team names are too long for the dot.
+# The frame is padded to -0.1 / 1.1 so dots at the extreme corners are not
+# clipped to semicircles.
+#
+# It is metric-agnostic: you feed it two per-team metric CSVs and it plots
+# team vs team on the two axes, with the 0.5 / 0.5 grid lines splitting the
+# four quadrants.
+#
+# Designed to be enqueued exactly like every other plotter:
+#     plotting_queue.put((plot_quadrant_set, (args...)))
+#
+# For the finishing / shot-quality case:
+#     x = shot_quality corrected, y = finishing corrected.
+#     Quadrants:
+#         top-left     low  quality  / high finishing  ("make the tough ones")
+#         top-right    high quality  / high finishing  ("elite at both")
+#         bottom-left  low  quality  / low  finishing  ("genuinely weak")
+#         bottom-right high quality  / low  finishing  ("flood the zone")
+def plot_quadrant_set(x_csv : str = "", y_csv : str = "",
+    x_axis_label : str = "", y_axis_label : str = "", title : str = "",
+    image_file : str = "", use_tricodes : bool = True,
+    x_label_override : dict = {},
+    y_label_override : dict = {}, dot_scale : float = 0.75) -> None:
+
+    import os
+
+    # ------------------------------------------------------------------
+    # 1. Load the two per-team metric columns and join on team name.
+    #    write_out_file CSVs are two-column, UTF-16, tab delimited, team
+    #    name in column 0 and the value in column 1.
+    # ------------------------------------------------------------------
+    x_data = pd.read_csv(x_csv, delimiter='\t', encoding='utf-16')
+    y_data = pd.read_csv(y_csv, delimiter='\t', encoding='utf-16')
+    x_data.columns = ['Team', 'x']
+    y_data.columns = ['Team', 'y']
+    plot_data = x_data.merge(y_data, on='Team', how='inner')
+
+    if plot_data.empty:
+        # nothing to draw, leave the figure clean for the next plot
+        plotter.clf()
+        plotter.close()
+        return
+
+    # ------------------------------------------------------------------
+    # 2. Build the label for each team.  Priority:
+    #       x_label_override > y_label_override > tricode > full name
+    #    use_tricodes=False forces the full team name (unless overridden).
+    # ------------------------------------------------------------------
+    labels = {}
+    for t in plot_data['Team']:
+        if t in x_label_override:
+            labels[t] = x_label_override[t]
+        elif t in y_label_override:
+            labels[t] = y_label_override[t]
+        elif use_tricodes and t in team_tricode_map:
+            labels[t] = team_tricode_map[t]
+        else:
+            labels[t] = t
+
+    # ------------------------------------------------------------------
+    # 3. Figure + axes.  Near-square so the quadrants read as quadrants.
+    # ------------------------------------------------------------------
+    plotter.figure(figsize=(14, 11), dpi=100)
+    ax = plotter.gca()
+
+    # ------------------------------------------------------------------
+    # 4. Axis limits.  Both metrics are sigmoid-corrected into [0, 1].
+    #    Pad to -0.1 / 1.1 so dots at the extreme corners (the best and
+    #    worst team on each axis) are not clipped to semicircles.
+    # ------------------------------------------------------------------
+    ax.set_xlim(-0.1, 1.1)
+    ax.set_ylim(-0.1, 1.1)
+    ax.grid(True, linestyle='--', alpha=0.3)
+
+    # ------------------------------------------------------------------
+    # 5. The quadrant divider lines at 0.5.
+    # ------------------------------------------------------------------
+    ax.axhline(0.5, color='black', linewidth=1.5, alpha=0.6)
+    ax.axvline(0.5, color='black', linewidth=1.5, alpha=0.6)
+
+    # ------------------------------------------------------------------
+    # 6. Draw one dot per team with the label inside it.  The dot is a
+    #    large circle; the label is centred in it.  A thin outline keeps
+    #    overlapping dots distinguishable.  Font and dot both scale with
+    #    dot_scale so the text always fits the dot.
+    # ------------------------------------------------------------------
+    base_font = 9.0 * dot_scale
+    base_dot = 1500.0 * dot_scale ** 2   # scatter marker area in pts^2
+
+    for _, row in plot_data.iterrows():
+        team = row['Team']
+        x_val = float(row['x'])
+        y_val = float(row['y'])
+        color = team_color_hex_codes.get(team, '#888888')
+        txt_color = '#FFFFFF' if _is_dark(color) else '#000000'
+
+        ax.scatter(x_val, y_val, s=base_dot, c=color,
+                   edgecolors='black', linewidth=0.8, zorder=3)
+        ax.text(x_val, y_val, labels[team], ha='center', va='center',
+                zorder=4, fontsize=base_font, color=txt_color,
+                fontweight='bold')
+
+    # ------------------------------------------------------------------
+    # 7. Axis labels, ticks and title.
+    # ------------------------------------------------------------------
+    ax.set_xticks([0.0, 0.25, 0.5, 0.75, 1.0])
+    ax.set_yticks([0.0, 0.25, 0.5, 0.75, 1.0])
+    ax.set_xlabel(x_axis_label, fontsize=16)
+    ax.set_ylabel(y_axis_label, fontsize=16)
+    plotter.tick_params(axis='both', which='major', labelsize=12)
+    if title:
+        plotter.title(title, fontsize=18)
+    plotter.tight_layout()
+
+    # make sure the output folder exists (same pattern as
+    # shot_rate_tables.py / data_base_writter.py)
+    os.makedirs(os.path.dirname(image_file), exist_ok=True)
+
+    # save, then clear so the next plot in the worker starts clean
+    plotter.savefig(image_file, bbox_inches='tight')
+    plotter.clf()
+    plotter.close()
+
+
+def _is_dark(hex_code : str = "#000000") -> bool:
+    """Return True if a hex colour is dark enough that white text is more
+    legible than black text on top of it.  Simple Rec.601 luminance check
+    (same 0-1 space as the colour-diff logic already in this module)."""
+    hex_code = hex_code.lstrip('#')
+    r = int(hex_code[0:2], 16) / 255.0
+    g = int(hex_code[2:4], 16) / 255.0
+    b = int(hex_code[4:6], 16) / 255.0
+    # below ~0.45 treat as dark
+    return (0.299 * r + 0.587 * g + 0.114 * b) < 0.45

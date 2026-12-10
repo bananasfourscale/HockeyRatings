@@ -7,43 +7,50 @@ import pytz
 from time import sleep
 from sys import stdout
 
-from Ranking_Engine.User_Interface.main_window import update_progress_bar, update_progress_text
-from Ranking_Engine.Ice_Geometry.ice_mapping import event_point_get_zone, determine_offensive_side
-from Ranking_Engine.Data_Base.data_base_writter import check_date_listed, write_new_date_file, \
-    get_game_data, get_registered_game_ids_by_date, \
+from Ranking_Engine.User_Interface.main_window import update_progress_bar, \
+    update_progress_text
+from Ranking_Engine.Ice_Geometry.ice_mapping import event_point_get_zone, \
+    determine_offensive_side
+from Ranking_Engine.Data_Base.data_base_writter import check_date_listed, \
+    write_new_date_file, get_game_data, get_registered_game_ids_by_date, \
     get_stored_game_id_list, write_game_id_list_file
 
-# Module-level queue names, read by the low-level parse workers by name (not
-# passed as arguments). Each run of get_game_records() swaps in fresh Queue()
-# objects under these same names and closes the previous run's queues, so a
-# repeated button-press does not hit closed pipes and the resource_tracker
-# does not report thousands of leaked semaphores at shutdown.
-database_parser_input_queue = Queue()
-database_parser_output_queue = Queue()
-database_web_parser_input_queue = Queue()
-database_web_parser_output_queue = Queue()
 
+def collect_shot_record(play : dict={},
+    event_type : str="", is_goal : int=0) -> dict:
+    """Normalize one PBP shot event into a shot-matrix record.
 
-def reset_database_parser_queues() -> None:
-    """Give a parser run fresh queues, closing the previous run's.
+    This is the single place in the parser that reads raw API keys for shot
+    data (xCoord, yCoord, shotType, shooting/scoringPlayerId, etc.). If the
+    NHL API renames a field, this is the one function that changes; every
+    metric downstream reads the normalized record and never touches raw keys.
 
-    Rebinds the four module-level queue names to new Queue() objects so the
-    parse workers (which read them by name) use fresh queues, then closes the
-    old queues to release their semaphore handles now that the previous run's
-    workers have been joined.
+    The record layout matches the shot ledger columns so per-game shot
+    matrices are structurally identical to ledger rows.
     """
-    global database_parser_input_queue, database_parser_output_queue
-    global database_web_parser_input_queue, database_web_parser_output_queue
+    details = play["details"]
 
-    for old_queue in (database_parser_input_queue, database_parser_output_queue,
-                      database_web_parser_input_queue,
-                      database_web_parser_output_queue):
-        old_queue.close()
+    # shooter: goals use scoringPlayerId, all other shot events use
+    # shootingPlayerId
+    if "scoringPlayerId" in details:
+        shooter_id = details["scoringPlayerId"]
+    else:
+        shooter_id = details.get("shootingPlayerId", None)
 
-    database_parser_input_queue = Queue()
-    database_parser_output_queue = Queue()
-    database_web_parser_input_queue = Queue()
-    database_web_parser_output_queue = Queue()
+    return {
+        "shooter_id" : shooter_id,
+        "team_id" : details.get("eventOwnerTeamId", None),
+        "x" : details.get("xCoord", None),
+        "y" : details.get("yCoord", None),
+        "event_type" : event_type,
+        "shot_type" : details.get("shotType", ""),
+        "is_goal" : is_goal,
+        "goalie_in_net_id" : details.get("goalieInNetId", None),
+        "period" : play["periodDescriptor"]["number"],
+        "period_type" : play["periodDescriptor"]["periodType"],
+        "time_in_period" : play["timeInPeriod"],
+        "situation_code" : play["situationCode"],
+    }
 
 
 def parse_play_by_play_penalties(home_team : str="", away_team : str="",
@@ -344,6 +351,11 @@ def parse_play_by_play_shots(home_team : str="", away_team : str="",
                     play["details"]["shootingPlayerId"])
                 print(game_stats[home_team]["player_stats"].keys())
     
+    # record the normalized shot event in the game's shot matrix
+    game_stats["shots"].append(
+        collect_shot_record(play, play_type, 0)
+    )
+
     # get the zone where the shot occured
     shot_commited_zone = event_point_get_zone(play["details"]["xCoord"],
         play["details"]["yCoord"])
@@ -902,9 +914,14 @@ def parse_play_by_play_goal(home_team : str="", away_team : str="",
                 play["details"]["scoringPlayerId"])
             print(game_stats[home_team]["player_stats"].keys())
 
+    # record the normalized goal event in the game's shot matrix
+    game_stats["shots"].append(
+        collect_shot_record(play, "goal", 1)
+    )
+
     # get the zone where the goals occured
-    goals_commited_zone = event_point_get_zone(play["details"]["xCoord"],
-        play["details"]["yCoord"])
+    """ goals_commited_zone = event_point_get_zone(play["details"]["xCoord"],
+        play["details"]["yCoord"]) """
     # game_stats["zone_stats"]["goals"].append({goals_commited_zone : play})
 
 
@@ -957,10 +974,18 @@ def collect_game_stats(game : dict={}) -> dict:
     # print(game["box_score"]["gameDate"], game["box_score"]["id"],
     #     "\t" + home_team, "\t" + away_team)
     
-    # if the game hasn't been played then just fill out the minimum struct to be
-    # able to gather past info for prediction engine to run
-    if game["box_score"]["gameState"] != "OFF" or \
-        game["box_score"]["gameType"] not in [2, 3]:
+    # if the game hasn't been played yet, or it's a game type we don't
+    # fully parse (1 = preseason, 4 = special/showcase -- only 2 regular
+    # and 3 postseason count as real games), then just fill out the
+    # minimum struct to be able to gather past info for prediction
+    # engine to run.
+    #
+    # gameState codes: OFF = game over (stats complete, available on API),
+    #   FINAL = final score set (also fully played, PBP complete),
+    #   FUT = future/scheduled, LIVE = in progress, PRE = pre-game.
+    # OFF and FINAL are both "done" states with complete PBP data.
+    if not ((game["box_score"]["gameState"] in ["OFF", "FINAL"]) and \
+            (game["box_score"]["gameType"] in [2, 3])):
         game_stats = {
             "home_team" : home_team,
             "away_team" : away_team,
@@ -975,6 +1000,7 @@ def collect_game_stats(game : dict={}) -> dict:
             #     "faceoffs" : [],
             #     "goals" : [],
             # },
+            "shots" : [],
             home_team : {
                 "team_stats" : {},
                 "player_stats" : {}
@@ -1003,6 +1029,7 @@ def collect_game_stats(game : dict={}) -> dict:
             #     "faceoffs" : [],
             #     "goals" : [],
             # },
+            "shots" : [],
             home_team : {
                 "team_stats" : {
                     "goals" : 0,
@@ -1326,6 +1353,11 @@ def parse_stored_match_data(season_year : str="",
     for game in raw_game_stats:
         game_stats = collect_game_stats(game)
         game_stats['date'] = game_date
+        # team ids are needed by metrics that read the shot matrix
+        game_stats[game_stats['home_team']]['team_id'] = \
+            game["box_score"]["homeTeam"]["id"]
+        game_stats[game_stats['away_team']]['team_id'] = \
+            game["box_score"]["awayTeam"]["id"]
         game_data.append({"date" : game_date, "game_stats" : game_stats})
     return game_data
 
@@ -1374,6 +1406,11 @@ def parse_web_match_data(season_year : str="", game_date : str="",
     for game in raw_game_stats:
         game_stats = collect_game_stats(game)
         game_stats['date'] = game_date
+        # team ids are needed by metrics that read the shot matrix
+        game_stats[game_stats['home_team']]['team_id'] = \
+            game["box_score"]["homeTeam"]["id"]
+        game_stats[game_stats['away_team']]['team_id'] = \
+            game["box_score"]["awayTeam"]["id"]
         game_data.append({"date" : game_date, "game_stats" : game_stats})
     return game_data
 
@@ -1388,16 +1425,21 @@ def worker_node(input_queue : Queue=None, output_queue : Queue=None) -> None:
 
 def get_game_records(season_year_id : str="") -> None:
     # Fresh queues for this run (and closes the previous run's, if any).
-    reset_database_parser_queues()
-
     regular_season_matches = {}
     playoff_matches = {}
     upcoming_matches = {}
     upcoming_playoff_matches = {}
 
+    # Create the worker queues for this run
+    database_parser_input_queue = Queue()
+    database_parser_output_queue = Queue()
+    database_web_parser_input_queue = Queue()
+    database_web_parser_output_queue = Queue()
+
     # parse the start year from the season id
     start_year = int(season_year_id[0:4])
-    current_date = datetime.datetime.now(pytz.timezone('America/Los_Angeles')).date()
+    current_date = datetime.datetime.now(
+        pytz.timezone('America/Los_Angeles')).date()
     start_date = datetime.datetime(start_year,10,1,0,0,0).date()
     end_date = datetime.datetime(start_year+1,6,1,0,0,0).date()
 
@@ -1417,199 +1459,209 @@ def get_game_records(season_year_id : str="") -> None:
     for date in dates:
         dates[i] = date.strftime("%Y-%m-%d")
         i += 1
-    match_parser_process_list = []
-    subprocess_count = 32
-    for i in range(subprocess_count):
+    try:
+        match_parser_process_list = []
+
+        # local processing can be highly parallelized by making many workers
+        subprocess_count = 32
+        for i in range(subprocess_count):
+            match_parser_process_list.append(Process(target=worker_node,
+                args=(database_parser_input_queue,
+                    database_parser_output_queue))
+            )
+
+        # web processor can only have one thread because the API throttling is
+        # so heavy handed, so add that single worker here
         match_parser_process_list.append(Process(target=worker_node,
-            args=(database_parser_input_queue, database_parser_output_queue))
-        )
+            args=(database_web_parser_input_queue, 
+                database_web_parser_output_queue)
+        ))
+        for process in match_parser_process_list:
+            process.start()
 
-    # web processor can only have one thread because the API throttling is so
-    # heavy handed, so add that single on here
-    match_parser_process_list.append(Process(target=worker_node,
-        args=(database_web_parser_input_queue, database_web_parser_output_queue)
-    ))
-    for process in match_parser_process_list:
-        process.start()
+        # matches are orginized by date they take place
+        total_dates = len(dates)
+        parsed_dates = 0
+        for date in dates:
 
-    # matches are orginized by date they take place
-    total_dates = len(dates)
-    parsed_dates = 0
-    for date in dates:
+            # get a list of all games for the date to get the ids
+            web_access_required = False
+            got_data = False
+            retry_count = 0
+            game_id_list = []
 
-        # get a list of all games for the date to get the ids
-        web_access_required = False
-        got_data = False
-        retry_count = 0
-        game_id_list = []
-
-        # first check if the game list for this date is already cached
-        # locally, so we do not have to hit the score API for a date
-        # we have already seen
-        game_list_data = get_stored_game_id_list(season_year_id, date)
-        if game_list_data is not None:
-            got_data = True
-            print("getting game list for {} from local cache".format(date))
-        else:
-            # no local cache, get the game list from the web and store
-            # it for future runs
-            while (retry_count < 2) and (not got_data):
-                try:
-                    game_list = \
-                        "https://api-web.nhle.com/v1/score/" + date
-                    game_list_web_data = requests.get(game_list,
-                        timeout=30)
-                    game_list_data = game_list_web_data.json()
-                    # write the full response to the cache so the read
-                    # path returns the same shape as the web call
-                    write_game_id_list_file(season_year_id, date,
-                        game_list_data)
-                    got_data = True
-                except Exception as e:
-                    print("score API failed for {}: {}".format(date, e))
-                    retry_count += 1
-                    sleep(10)
-
-        if got_data:
-
-            # now for each of the games on this date, either get the new
-            # data for it from the web API, or load the data from file
-            for game in game_list_data["games"]:
-                game_id_list.append(game["id"])
-                stored_id_list = get_registered_game_ids_by_date(
-                    season_year_id, date)
-                if str(game["id"]) not in stored_id_list:
-                    web_access_required = True
-                    print(
-                        str(game["id"]) + " not found in list for " + date)
-
-            if len(game_list_data["games"]) == 0:
-                print("No data for " + date)
-
-            # if we are missing any games on a date, or the date in general
-            # has never been accessed on the API, then get that data
-            if (not check_date_listed(date) or web_access_required):
-
-                print("getting data for {} from web".format(date))
-                database_web_parser_input_queue.put(
-                    (parse_web_match_data,
-                        (season_year_id, date, game_id_list)
-                    ))
-
-            # otherwise all the data for this date is in the local database
+            # first check if the game list for this date is already cached
+            # locally, so we do not have to hit the score API for a date
+            # we have already seen
+            game_list_data = get_stored_game_id_list(season_year_id, date)
+            if game_list_data is not None:
+                got_data = True
+                print("getting game list for {} from local cache".format(date))
             else:
-                print("getting data for {} from local files".format(date))
-                database_parser_input_queue.put(
-                    (parse_stored_match_data, (season_year_id, date)))
+                # no local cache, get the game list from the web and store
+                # it for future runs
+                while (retry_count < 2) and (not got_data):
+                    try:
+                        game_list = \
+                            "https://api-web.nhle.com/v1/score/" + date
+                        game_list_web_data = requests.get(game_list,
+                            timeout=30)
+                        game_list_data = game_list_web_data.json()
+                        # write the full response to the cache so the read
+                        # path returns the same shape as the web call
+                        write_game_id_list_file(season_year_id, date,
+                            game_list_data)
+                        got_data = True
+                    except Exception as e:
+                        print("score API failed for {}: {}".format(date, e))
+                        retry_count += 1
+                        sleep(10)
 
-            parsed_dates += 1
-            update_progress_text(
-                "Checking Local Databases for missing data: {}/{}".format(
-                    parsed_dates, total_dates)
-            )
-            update_progress_bar((parsed_dates / total_dates)*100)    
-        else:
-            # the score API failed for this date even after retries, skip
-            # the date so the engine does not stall on it
-            print("Skipping {} after failed score API attempts".format(date))
+            if got_data:
 
-    parsed_dates = 0
-    for i in range(subprocess_count):
-        database_parser_input_queue.put('STOP')
-    database_web_parser_input_queue.put('STOP')
-    for i in range(subprocess_count + 1):
-        if i < subprocess_count:
-            queue_type = database_parser_output_queue
-        else:
-            queue_type = database_web_parser_output_queue
-        for output_list in iter(queue_type.get, 'STOP'):
+                # now for each of the games on this date, either get the new
+                # data for it from the web API, or load the data from file
+                for game in game_list_data["games"]:
+                    game_id_list.append(game["id"])
+                    stored_id_list = get_registered_game_ids_by_date(
+                        season_year_id, date)
+                    if str(game["id"]) not in stored_id_list:
+                        web_access_required = True
+                        print(
+                            str(game["id"]) + " not found in list for " + date)
 
-            # if the date had no games skip to the next date
-            if not(len(output_list) > 0):
-                continue
+                if len(game_list_data["games"]) == 0:
+                    print("No data for " + date)
 
-            # get the date from the game content as the metadata is removed
-            # in parsing from the top level
-            parsed_date = output_list[0]['date'].split("-")
-            parsed_date = datetime.date(int(parsed_date[0]),
-                int(parsed_date[1]), int(parsed_date[2]))
+                # if we are missing any games on a date, or the date in general
+                # has never been accessed on the API, then get that data
+                if (not check_date_listed(date) or web_access_required):
 
-            # cycle through all games on this date
-            # print(output_list[0]['date'])
-            total_games = len(output_list)
-            removed_games = 0
-            counted_games = 0
-            game_index = 0
-            while (counted_games + removed_games) < total_games:
-                game = output_list[game_index]
+                    print("getting data for {} from web".format(date))
+                    database_web_parser_input_queue.put(
+                        (parse_web_match_data,
+                            (season_year_id, date, game_id_list)
+                        ))
 
-                # if the game is preseason or show match remove
-                if (game['game_stats']['game_type'] != 2 and
-                    game['game_stats']['game_type'] != 3):
-                    output_list.remove(game)
-                    removed_games += 1
-
-                # if the game is regular season and already played
-                elif ((parsed_date < current_date) and
-                    (game['game_stats']['game_type'] == 2) and
-                    (game['game_stats']['game_state'] == 'OFF')):
-                    regular_season_matches[output_list[0]['date']] = \
-                            output_list
-                    counted_games += 1
-                    game_index += 1
-
-                # if the game is regular seaason upcoming
-                elif ((parsed_date >= current_date) and
-                    (game['game_stats']['game_type'] == 2) and
-                    (game['game_stats']['game_state'] == 'FUT')):
-                    upcoming_matches[output_list[0]['date']] = output_list
-                    counted_games += 1
-                    game_index += 1
-
-                # if the game is postseason already played
-                elif ((parsed_date < current_date) and
-                    (game['game_stats']['game_type'] == 3) and
-                    (game['game_stats']['game_state'] == 'OFF')):
-                    playoff_matches[output_list[0]['date']] = output_list
-                    counted_games += 1
-                    game_index += 1
-
-                # if the game is an upcoming playoff match
-                elif ((parsed_date >= current_date) and
-                    (game['game_stats']['game_type'] == 3) and
-                    (game['game_stats']['game_state'] == 'FUT')):
-                    upcoming_playoff_matches[output_list[0]['date']] = \
-                        output_list
-                    counted_games += 1
-                    game_index += 1
-
+                # otherwise all the data for this date is in the local database
                 else:
-                    print(game['game_stats']['game_type'])
-                    print(game['game_stats']['game_state'])
-                    output_list.remove(game)
-                    removed_games += 1
-            parsed_dates += 1
-            update_progress_text(
-                "Gathering All Match Data: {}/{}".format(
-                    parsed_dates, total_dates)
-            )
-            update_progress_bar((parsed_dates / total_dates)*100)
+                    print("getting data for {} from local files".format(date))
+                    database_parser_input_queue.put(
+                        (parse_stored_match_data, (season_year_id, date)))
 
-    # we are done with all the data so just set the progress to 100 in case of
-    # small rounding mismatch
-    update_progress_bar(100)
+                parsed_dates += 1
+                update_progress_text(
+                    "Checking Local Databases for missing data: {}/{}".format(
+                        parsed_dates, total_dates)
+                )
+                update_progress_bar((parsed_dates / total_dates)*100)    
+            else:
 
-    # close all parser processes
-    for process in match_parser_process_list:
-        process.join()
+                # the score API failed for this date even after retries, skip
+                # the date so the engine does not stall on it
+                print(
+                    "Skipping {} after failed score API attempts".format(date))
 
-    # All parser workers are joined; release the queues' semaphore handles so
-    # the resource_tracker does not flag them as leaked at shutdown. A later
-    # run calls reset_database_parser_queues() to get fresh ones.
-    database_parser_input_queue.close()
-    database_parser_output_queue.close()
-    database_web_parser_input_queue.close()
-    database_web_parser_output_queue.close()
+        parsed_dates = 0
+        for i in range(subprocess_count):
+            database_parser_input_queue.put('STOP')
+        database_web_parser_input_queue.put('STOP')
+        for i in range(subprocess_count + 1):
+            if i < subprocess_count:
+                queue_type = database_parser_output_queue
+            else:
+                queue_type = database_web_parser_output_queue
+            for output_list in iter(queue_type.get, 'STOP'):
+
+                # if the date had no games skip to the next date
+                if not(len(output_list) > 0):
+                    continue
+
+                # get the date from the game content as the metadata is removed
+                # in parsing from the top level
+                parsed_date = output_list[0]['date'].split("-")
+                parsed_date = datetime.date(int(parsed_date[0]),
+                    int(parsed_date[1]), int(parsed_date[2]))
+
+                # cycle through all games on this date
+                # print(output_list[0]['date'])
+                total_games = len(output_list)
+                removed_games = 0
+                counted_games = 0
+                game_index = 0
+                while (counted_games + removed_games) < total_games:
+                    game = output_list[game_index]
+
+                    # if the game is preseason or show match remove
+                    if (game['game_stats']['game_type'] != 2 and
+                        game['game_stats']['game_type'] != 3):
+                        output_list.remove(game)
+                        removed_games += 1
+
+                    # if the game is regular season and already played
+                    elif ((parsed_date < current_date) and
+                        (game['game_stats']['game_type'] == 2) and
+                        (game['game_stats']['game_state'] == 'OFF')):
+                        regular_season_matches[output_list[0]['date']] = \
+                                output_list
+                        counted_games += 1
+                        game_index += 1
+
+                    # if the game is regular seaason upcoming
+                    elif ((parsed_date >= current_date) and
+                        (game['game_stats']['game_type'] == 2) and
+                        (game['game_stats']['game_state'] == 'FUT')):
+                        upcoming_matches[output_list[0]['date']] = output_list
+                        counted_games += 1
+                        game_index += 1
+
+                    # if the game is postseason already played
+                    elif ((parsed_date < current_date) and
+                        (game['game_stats']['game_type'] == 3) and
+                        (game['game_stats']['game_state'] == 'OFF')):
+                        playoff_matches[output_list[0]['date']] = output_list
+                        counted_games += 1
+                        game_index += 1
+
+                    # if the game is an upcoming playoff match
+                    elif ((parsed_date >= current_date) and
+                        (game['game_stats']['game_type'] == 3) and
+                        (game['game_stats']['game_state'] == 'FUT')):
+                        upcoming_playoff_matches[output_list[0]['date']] = \
+                            output_list
+                        counted_games += 1
+                        game_index += 1
+
+                    else:
+                        print(game['game_stats']['game_type'])
+                        print(game['game_stats']['game_state'])
+                        output_list.remove(game)
+                        removed_games += 1
+                parsed_dates += 1
+                update_progress_text(
+                    "Gathering All Match Data: {}/{}".format(
+                        parsed_dates, total_dates)
+                )
+                update_progress_bar((parsed_dates / total_dates)*100)
+
+        # we are done with all the data so just set the progress to 100 in case
+        # of small rounding mismatch
+        update_progress_bar(100)
+
+        # close all parser processes
+        for process in match_parser_process_list:
+            process.join()
+
+    finally:
+
+        # Close every worker queue on EVERY exit path (success or exception).
+        for queue in (database_parser_input_queue, database_parser_output_queue,
+                   database_web_parser_input_queue,
+                   database_web_parser_output_queue):
+            try:
+                queue.close()
+            except Exception:
+                pass
 
     return (regular_season_matches, upcoming_matches, playoff_matches,
         upcoming_playoff_matches)

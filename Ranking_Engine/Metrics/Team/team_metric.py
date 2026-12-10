@@ -110,7 +110,7 @@ class Team_Metric():
 
 
     def get_uncorrected_print_args(self, prefix : str="") -> list:
-        data_file_name = "{}_{}_base.csv".format(prefix, self.name)
+        data_file_name = "{}{}_base.csv".format(prefix, self.name)
         arg_dict = {
             "data_file_name" :
                 "Output_Files/Team_Files/Instance_Files/" + data_file_name,
@@ -133,7 +133,7 @@ class Team_Metric():
     
 
     def get_corrected_print_args(self, prefix : str="") -> list:
-        data_file_name = "{}_{}_corrected.csv".format(prefix, self.name)
+        data_file_name = "{}{}_corrected.csv".format(prefix, self.name)
         arg_dict = {
             "data_file_name" :
                 "Output_Files/Team_Files/Instance_Files/" + data_file_name,
@@ -148,7 +148,7 @@ class Team_Metric():
     
 
     def get_trend_print_args(self, prefix : str="") -> list:
-        data_file_name = "{}_{}_trend.csv".format(prefix, self.name)
+        data_file_name = "{}{}_trend.csv".format(prefix, self.name)
         arg_dict = {
             "data_file_name" :
                 "Output_Files/Team_Files/Trend_Files/" + data_file_name,

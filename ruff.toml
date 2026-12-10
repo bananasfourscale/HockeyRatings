@@ -1,0 +1,85 @@
+# HockeyRatings code-style rules.
+#
+# This encodes the conventions already used across the project (4-space
+# indent, no tabs, .format() strings, dict={} mutable defaults, double
+# space after periods in comments) so a `ruff` sweep is a consistency
+# pass, not a rewrite.  The rules are intentionally conservative: the
+# noisy style-opinion checks (UP032 f-strings, SIM118 in-dict, B006
+# mutable-default, N999 module names) are turned OFF so they do not
+# fight the established style.
+#
+# Sweep commands (run from the project root):
+#   ./bin/python3 -m ruff check --fix .        # apply the safe fixes
+#   ./bin/python3 -m ruff format --line-length 120 .   # (only if you want PEP8 re-wrapping later)
+#
+# Add any further rules you want to the [lint] select/ignore lists below.
+
+line-length = 120
+target-version = "py314"
+
+# Only sweep the project; never the vendored interpreter under lib/.
+extend-exclude = ["lib", "__pycache__", ".venv"]
+
+[lint]
+# Core correctness + the mechanical consistency fixes we agreed on:
+#   E   - pycodestyle errors  (includes W191 tab, W291/293 trailing
+#                         whitespace, W391/W392 blank-line + final-newline)
+#   F   - pyflakes  (unused imports F401, undefined names F821,
+#                         unused vars F841)
+#   I   - isort import ordering
+#
+# Blank-line rules (in the E family, already selected):
+#   E302  - two blank lines before a `class` and before a top-level `def`
+#   E301  - one blank line between methods inside a class
+# Both match how the project is already written, so the sweep only
+# normalises the outliers.
+#
+# Deliberately NOT selected:
+#   UP  - pyupgrade (UP032 would rewrite .format() to f-strings, UP039
+#         would drop class parens, etc.)
+#   SIM - simplify (SIM118 would rewrite `x in d.keys()` to `x in d`)
+#   B   - bugbear   (B006 would flag the dict={} mutable defaults)
+#   N   - naming     (N999 would flag the data_base_writter / Vizualize
+#                     module names)
+#   C4  - comprehensions
+#   S   - bandit (security noise)
+#   TRY / PERF / RUF - extra opinionated families
+select = ["E", "F", "I"]
+
+# Things we accept as intentional style, so ruff stays quiet on them:
+ignore = [
+    # E711  - `== None` / `!= None` comparisons (we use these on purpose)
+    # E713  - `not in` instead of `not ... in`
+    # E402  - module-level import not at top of file.  plotter.py calls
+    #         warnings.simplefilter() and matplotlib.use('QtAgg') before
+    #         importing pyplot, which is required, so the imports are
+    #         deliberately below the top.
+    # F403  - star imports (`from tkinter.ttk import *` in main_engine,
+    #         `from ...weights import *` in the weights module)
+    # F405  - names that may be undefined because of a star import; these
+    #         all resolve at runtime to the star-imported names.
+    "E711",
+    "E713",
+    "E402",
+    "F403",
+    "F405",
+    # F821  - the five `*_get_data_set` lookups in game_parser.py are
+    #         metric methods resolved at runtime, not real undefined names.
+    "F821",
+]
+
+[lint.per-file-ignores]
+# test.py at the repo root is a scratch file; keep it out of the sweep.
+"test.py" = ["E", "F", "I"]
+
+[lint.isort]
+# One import block (stdlib + third-party together, no blank-line group
+# separation) -- matches how the imports are currently laid out.  Within
+# that block, ruff sorts alphabetically by module name.  case-sensitive
+# stays false so the sort is a plain case-insensitive alphabetical
+# tiebreak (datetime before enum, not DateTime before enum).
+force-sort-within-sections = false
+combine-as-imports = true
+case-sensitive = false
+# Keep `from x import a, b` on one line where it fits in 120 cols.
+force-single-line = false
