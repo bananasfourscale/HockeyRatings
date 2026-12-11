@@ -40,8 +40,7 @@ POST_Y_TOP = 4.0
 POST_Y_BOTTOM = -4.0
 
 
-def _angle_subtended_by_goal(shooter_x: float, shooter_y: float,
-                             net_x: float) -> float:
+def _angle_subtended_by_goal(shooter_x : float, shooter_y : float, net_x : float) -> float:
     """Return the angle (radians) the goal mouth subtends from the shooter.
 
     Uses the standard two-arctangent formula:
@@ -57,14 +56,15 @@ def _angle_subtended_by_goal(shooter_x: float, shooter_y: float,
     # If the shooter is directly on the net line (or behind it), the angle
     # is effectively pi/2 (half the circle) or greater; clamp to pi/2.
     if dx1 <= 0 and dx2 <= 0:
+
         return math.pi / 2.0
 
     angle = abs(math.atan2(dy1, dx1) - math.atan2(dy2, dx2))
+
     return angle
 
 
-def _determine_net_x(team_id: int, home_team_id: int,
-                     period: int) -> float:
+def _determine_net_x(team_id : int, home_team_id : int, period : int) -> float:
     """Return the x-coordinate of the net the team was shooting at.
 
     Home team attacks the left net (x=+100) in periods 1 & 3, and the right
@@ -73,41 +73,14 @@ def _determine_net_x(team_id: int, home_team_id: int,
     is_home = (team_id == home_team_id)
     # Home attacks left net in P1/P3, right net in P2
     if is_home:
+
         return LEFT_NET_X if period % 2 == 1 else RIGHT_NET_X
     else:
+
         return RIGHT_NET_X if period % 2 == 1 else LEFT_NET_X
 
 
-# def _parse_situation_code(situation_code: str) -> dict:
-#     """Decode the NHL situation code (6-digit string) into components.
-
-#     Format: PPPPDDSS where
-#       PPPP = period/period-type (not used for features)
-#       DD   = strength code (digits 3-4)
-#       SS   = other (not used)
-
-#     Strength codes (standard NHL):
-#       01 = even strength
-#       03 = power play (5v4)
-#       04 = power play (5v3)
-#       05 = power play (5v2)
-#       06 = power play (4v3)
-#     """
-#     if not situation_code or len(situation_code) < 4:
-#         return {"strength_code": None, "power_play": False, "short_handed": False}
-
-#     strength_code = int(situation_code[2:4])
-#     # 01 = even, 03+ = PP for the shooting team
-#     power_play = strength_code >= 3
-#     short_handed = strength_code == 2  # rare in NHL but keep for completeness
-#     return {
-#         "strength_code": strength_code,
-#         "power_play": power_play,
-#         "short_handed": short_handed,
-#     }
-
-
-def build_shot_ledger(data_base_path: str = 'Database_Files/') -> pd.DataFrame:
+def build_shot_ledger(data_base_path : str='Database_Files/') -> pd.DataFrame:
     """Walk every game file under data_base_path and rebuild the shot ledger.
 
     Returns a DataFrame with one row per shot-class event, columns in
@@ -175,12 +148,10 @@ def build_shot_ledger(data_base_path: str = 'Database_Files/') -> pd.DataFrame:
                         team_abbrev = away_abbrev
 
                     # Determine the net the shooter was aiming at
-                    net_x = _determine_net_x(
-                        owner_team_id, home_team_id, period)
+                    net_x = _determine_net_x( owner_team_id, home_team_id, period)
 
                     # Geometry
-                    distance = math.sqrt(
-                        (x_coord - net_x) ** 2 + y_coord ** 2)
+                    distance = math.sqrt( (x_coord - net_x) ** 2 + y_coord ** 2)
                     angle = _angle_subtended_by_goal(x_coord, y_coord, net_x)
 
                     # Zone (use the raw zoneCode from NHL if available,
@@ -188,8 +159,7 @@ def build_shot_ledger(data_base_path: str = 'Database_Files/') -> pd.DataFrame:
                     zone_code = details.get('zoneCode', 'O')
 
                     # Shooter / goalie
-                    shooter_id = details.get('shootingPlayerId',
-                                             details.get('scoringPlayerId', 0))
+                    shooter_id = details.get('shootingPlayerId', details.get('scoringPlayerId', 0))
                     goalie_id = details.get('goalieInNetId', 0)
 
                     # Shot metadata
@@ -226,6 +196,7 @@ def build_shot_ledger(data_base_path: str = 'Database_Files/') -> pd.DataFrame:
                     })
 
     if not rows:
+
         return pd.DataFrame(columns=SHOT_LEDGER_COLUMNS)
 
     ledger = pd.DataFrame(rows)
@@ -269,12 +240,12 @@ SHOT_LEDGER_COLUMNS = [
 SHOT_LEDGER_DIRECTORY = 'Database_Files/Shot_Ledger/'
 
 
-def write_shot_ledger(shot_ledger: pd.DataFrame,
-                      output_directory: str = SHOT_LEDGER_DIRECTORY) -> str:
+def write_shot_ledger(shot_ledger : pd.DataFrame, output_directory : str=SHOT_LEDGER_DIRECTORY) -> str:
     """Write the ledger to output_directory and return the written file path."""
     os.makedirs(output_directory, exist_ok=True)
     output_path = os.path.join(output_directory, "shot_ledger.csv")
     shot_ledger.to_csv(output_path, index=False, encoding='utf-8')
+
     return output_path
 
 
@@ -285,6 +256,7 @@ def main() -> None:
     shot_ledger = build_shot_ledger()
     if shot_ledger.empty:
         print("Shot ledger is empty -- no game data found.")
+
         return
     output_path = write_shot_ledger(shot_ledger)
     elapsed = time.time() - start
@@ -295,17 +267,16 @@ def main() -> None:
     print("  Unique shooters: %d" % shot_ledger['shooter_id'].nunique())
     print("  Unique goalies: %d" % shot_ledger['goalie_in_net_id'].nunique())
     print("  Shot types: %s" % sorted(shot_ledger['shot_type'].dropna().unique().tolist()))
-    print("  Distance range: %.1f - %.1f" % (
-        shot_ledger['distance_to_net'].min(),
-        shot_ledger['distance_to_net'].max()))
+    print("  Distance range: %.1f - %.1f" % (shot_ledger['distance_to_net'].min(), shot_ledger['distance_to_net'].max())
+        )
     print("  Wrote: %s" % output_path)
 
 
 if __name__ == "__main__":
+
     # Allow running this file directly (python Ranking_Engine/Data_Base/shot_dataset.py)
     # by ensuring the repository root is importable.
-    _repository_root = os.path.abspath(
-        os.path.join(os.path.dirname(__file__), "..", ".."))
+    _repository_root = os.path.abspath( os.path.join(os.path.dirname(__file__), "..", ".."))
     if _repository_root not in os.sys.path:
         os.sys.path.insert(0, _repository_root)
 

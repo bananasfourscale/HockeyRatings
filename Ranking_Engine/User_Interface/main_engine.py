@@ -1,19 +1,46 @@
-from multiprocessing import Process, Queue, freeze_support
-import time
 import csv
 import datetime
-from enum import Enum
-import tkinter as tk
-from tkinter.ttk import *
-from copy import copy
 import os
 import sys
+import time
+import tkinter as tk
+from copy import copy
+from enum import Enum
+from multiprocessing import Process, Queue, freeze_support
+from tkinter.ttk import *
 
+# shared engine tools
+from Ranking_Engine.Configuration.sigmoid_correction import apply_sigmoid_correction
+from Ranking_Engine.Configuration.weights import (
+    EYE_TEST_WEIGHT,
+    defenseman_weights,
+    divisions,
+    forward_weights,
+    goalie_weights,
+    team_weights,
+)
+from Ranking_Engine.Data_Base.csv_writer import (
+    update_trend_file,
+    write_out_file,
+    write_out_matches_file,
+    write_out_player_file,
+)
 from Ranking_Engine.Data_Base.data_base_parser import get_game_records
+from Ranking_Engine.Data_Base.data_base_writter import get_registered_dates
+from Ranking_Engine.Metrics.Player.blocked_shots import Blocked_Shots
+from Ranking_Engine.Metrics.Player.contributing_games import Contributing_Games
+from Ranking_Engine.Metrics.Player.discipline import Discipline
+from Ranking_Engine.Metrics.Player.goals_against import Goals_Against
+from Ranking_Engine.Metrics.Player.hitting import Hitting
+from Ranking_Engine.Metrics.Player.muiltipoint_games import Multipoint_Games
+from Ranking_Engine.Metrics.Player.plus_minus import PlusMinus
+from Ranking_Engine.Metrics.Player.save_consistency import Save_Consistency
+from Ranking_Engine.Metrics.Player.save_percentage import Save_Percentage
+from Ranking_Engine.Metrics.Player.total_points import Total_Points
+from Ranking_Engine.Metrics.Player.turnovers import Turnovers
 
-from Ranking_Engine.User_Interface.main_window import get_main_window, get_widget, \
-    construct_main_menu, add_progress_frame, close_progress_frame, \
-    display_error_window, update_progress_text, update_progress_bar
+# import all custom player modules for statistical analysis
+from Ranking_Engine.Metrics.Player.utilization import Utilization
 
 # import all custom team modules for statistical analysis
 from Ranking_Engine.Metrics.Team.clutch import Clutch
@@ -25,32 +52,24 @@ from Ranking_Engine.Metrics.Team.recent_form import Recent_Form
 from Ranking_Engine.Metrics.Team.shot_differential import Shot_Differential
 from Ranking_Engine.Metrics.Team.shot_quality import Shot_Quality
 from Ranking_Engine.Metrics.Team.strength_of_schedule import Strength_of_Schedule
-
-# import all custom player modules for statistical analysis
-from Ranking_Engine.Metrics.Player.utilization import Utilization
-from Ranking_Engine.Metrics.Player.blocked_shots import Blocked_Shots
-from Ranking_Engine.Metrics.Player.contributing_games import Contributing_Games
-from Ranking_Engine.Metrics.Player.discipline import Discipline
-from Ranking_Engine.Metrics.Player.hitting import Hitting
-from Ranking_Engine.Metrics.Player.muiltipoint_games import Multipoint_Games
-from Ranking_Engine.Metrics.Player.plus_minus import PlusMinus
-from Ranking_Engine.Metrics.Player.total_points import Total_Points
-from Ranking_Engine.Metrics.Player.turnovers import Turnovers
-from Ranking_Engine.Metrics.Player.goals_against import Goals_Against
-from Ranking_Engine.Metrics.Player.save_consistency import Save_Consistency
-from Ranking_Engine.Metrics.Player.save_percentage import Save_Percentage
-
-# shared engine tools
-from Ranking_Engine.Configuration.sigmoid_correction import apply_sigmoid_correction
-from Ranking_Engine.Configuration.weights import team_weights, goalie_weights, \
-    forward_weights, defenseman_weights, divisions, \
-    EYE_TEST_WEIGHT
-from Ranking_Engine.Vizualize.plotter import plot_data_set, plot_team_trend_set, \
-    plot_player_trend_set, plot_player_ranking, plot_matches_ranking, \
-    plot_quadrant_set
-from Ranking_Engine.Data_Base.csv_writer import write_out_file, update_trend_file, \
-    write_out_player_file, write_out_matches_file
-from Ranking_Engine.Data_Base.data_base_writter import get_registered_dates
+from Ranking_Engine.User_Interface.main_window import (
+    add_progress_frame,
+    close_progress_frame,
+    construct_main_menu,
+    display_error_window,
+    get_main_window,
+    get_widget,
+    update_progress_bar,
+    update_progress_text,
+)
+from Ranking_Engine.Vizualize.plotter import (
+    plot_data_set,
+    plot_matches_ranking,
+    plot_player_ranking,
+    plot_player_trend_set,
+    plot_quadrant_set,
+    plot_team_trend_set,
+)
 
 sigmoid_ticks = [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0]
 
@@ -141,14 +160,15 @@ def print_time_diff(start_time : float=0.0, end_time : float=0.0) -> None:
 def parse_eye_test_file(file_name : str="") -> int:
     try:
         with open(file_name, "r", newline='', encoding='utf-16') as csv_file:
-            csv_reader = csv.reader(csv_file, delimiter=',', quotechar='|',
-                quoting=csv.QUOTE_MINIMAL)
+            csv_reader = csv.reader(csv_file, delimiter=',', quotechar='|', quoting=csv.QUOTE_MINIMAL)
             for row in csv_reader:
                 player_eye_test_rating[row[0]] = row[1]
         csv_file.close()
+
         return 0
     except FileNotFoundError:
         ("The file you have entered does not exist")
+
         return -1
 
 
@@ -160,56 +180,41 @@ def worker_node(input_queue : Queue=None, output_queue : Queue=None) -> None:
     output_queue.put('STOP')
 
 
-def get_team_trend_by_date(home_team : str="", away_team : str="",
-    ranking_date : str="") -> dict:
-
+def get_team_trend_by_date(home_team : str="", away_team : str="", ranking_date : str="") -> dict:
     relative_rankings = {
         'clutch' : {
-            'home' : clutch_metric.get_relative_ranking_by_date(ranking_date, 
-                home_team),
-            'away' : clutch_metric.get_relative_ranking_by_date(ranking_date, 
-                away_team)
+            'home' : clutch_metric.get_relative_ranking_by_date(ranking_date, home_team),
+            'away' : clutch_metric.get_relative_ranking_by_date(ranking_date, away_team)
         },
         'goal_differential' : {
-            'home' : goal_differential_metric.get_relative_ranking_by_date(
-                ranking_date, home_team),
-            'away' : goal_differential_metric.get_relative_ranking_by_date(
-                ranking_date, away_team)
+            'home' : goal_differential_metric.get_relative_ranking_by_date(ranking_date, home_team),
+            'away' : goal_differential_metric.get_relative_ranking_by_date(ranking_date, away_team)
         },
         'penalty_kill' : {
-            'home' : penalty_kill_metric.get_relative_ranking_by_date(
-                ranking_date, home_team),
-            'away' : penalty_kill_metric.get_relative_ranking_by_date(
-                ranking_date, away_team)
+            'home' : penalty_kill_metric.get_relative_ranking_by_date(ranking_date, home_team),
+            'away' : penalty_kill_metric.get_relative_ranking_by_date(ranking_date, away_team)
         },
         'power_play' : {
-            'home' : power_play_metric.get_relative_ranking_by_date(
-                ranking_date, home_team),
-            'away' : power_play_metric.get_relative_ranking_by_date(
-                ranking_date, away_team)
+            'home' : power_play_metric.get_relative_ranking_by_date(ranking_date, home_team),
+            'away' : power_play_metric.get_relative_ranking_by_date(ranking_date, away_team)
         },
         'recent_form' : {
-            'home' : recent_form_metric.get_relative_ranking_by_date(
-                ranking_date, home_team),
-            'away' : recent_form_metric.get_relative_ranking_by_date(
-                ranking_date, away_team)
+            'home' : recent_form_metric.get_relative_ranking_by_date(ranking_date, home_team),
+            'away' : recent_form_metric.get_relative_ranking_by_date(ranking_date, away_team)
         },
         'shot_differential' : {
-            'home' : shot_differential_metric.get_relative_ranking_by_date(
-                ranking_date, home_team),
-            'away' : shot_differential_metric.get_relative_ranking_by_date(
-                ranking_date, away_team)
+            'home' : shot_differential_metric.get_relative_ranking_by_date(ranking_date, home_team),
+            'away' : shot_differential_metric.get_relative_ranking_by_date(ranking_date, away_team)
         },
         'strength_of_schedule' : {
-            'home' : strength_of_schedule_metric.get_relative_ranking_by_date(
-                ranking_date, home_team),
-            'away' : strength_of_schedule_metric.get_relative_ranking_by_date(
-                ranking_date, away_team)
+            'home' : strength_of_schedule_metric.get_relative_ranking_by_date(ranking_date, home_team),
+            'away' : strength_of_schedule_metric.get_relative_ranking_by_date(ranking_date, away_team)
         },
         'total' : {'home' : 0.5, 'away' : 0.5}
     }
 
     if ranking_date == "":
+
         return relative_rankings
 
     # if the home team does not have a ranking because they have not
@@ -225,9 +230,7 @@ def get_team_trend_by_date(home_team : str="", away_team : str="",
 
     # if either team has played less than 5 games, we cant get a real score from
     # them so just set to .5
-    if (home_team in strength_of_schedule_metric.
-        get_games_played_dict().keys()):
-
+    if (home_team in strength_of_schedule_metric. get_games_played_dict().keys()):
         if (strength_of_schedule_metric.get_games_played_dict()[home_team] < 5):
             relative_rankings["clutch"]['home'] = 0.5
             relative_rankings["goal_differential"]['home'] = 0.5
@@ -238,9 +241,7 @@ def get_team_trend_by_date(home_team : str="", away_team : str="",
             relative_rankings["strength_of_schedule"]['home'] = 0.5
             relative_rankings["total"]['home'] = 0.5
 
-    if (away_team in strength_of_schedule_metric.
-        get_games_played_dict().keys()):
-
+    if (away_team in strength_of_schedule_metric. get_games_played_dict().keys()):
         if (strength_of_schedule_metric.get_games_played_dict()[away_team] < 5):
             relative_rankings["clutch"]['away'] = 0.5
             relative_rankings["goal_differential"]['away'] = 0.5
@@ -254,8 +255,7 @@ def get_team_trend_by_date(home_team : str="", away_team : str="",
     return relative_rankings
 
 
-def parse_team_match_data(match_data : dict={}, relative_metrics : dict={}) \
-                                                                        -> list:
+def parse_team_match_data(match_data : dict={}, relative_metrics : dict={}) -> list:
     metric_data = {"team_data" : {}}
 
     # get home and away team
@@ -286,12 +286,11 @@ def parse_team_match_data(match_data : dict={}, relative_metrics : dict={}) \
 
         # copy the metric over so we don't overwrite in the next loop step
         metric_data['team_data'][metric.name] = copy(temp_metric_data)
+
     return metric_data
 
 
-def parse_player_match_data(match_data : dict={}, relative_metrics : dict={},
-    player_list : list=[]) -> list:
-
+def parse_player_match_data(match_data : dict={}, relative_metrics : dict={}, player_list : list=[]) -> list:
     metric_data = {"player_data" : {}}
     goalie_metrics = {}
     forward_metrics = {}
@@ -315,19 +314,15 @@ def parse_player_match_data(match_data : dict={}, relative_metrics : dict={},
             # if the player is on the home team
             if goalies[goalie]['team'] == home_team:
                 temp_metric_data[goalie] = (
-                    metric.apply_relative_scaling(
-                        relative_metrics[metric.get_comparator()]['away'],
-                        temp_metric_data[goalie]
-                    )
+                    metric.apply_relative_scaling(relative_metrics[metric.get_comparator()]['away'],
+                        temp_metric_data[goalie])
                 )
 
             # if the player is on the away team
             else:
                 temp_metric_data[goalie] = (
-                    metric.apply_relative_scaling(
-                        relative_metrics[metric.get_comparator()]['home'],
-                        temp_metric_data[goalie]
-                    )
+                    metric.apply_relative_scaling(relative_metrics[metric.get_comparator()]['home'],
+                        temp_metric_data[goalie])
                 )
             
             # add the metric to the data set for all goalie metrics passed on
@@ -345,19 +340,15 @@ def parse_player_match_data(match_data : dict={}, relative_metrics : dict={},
             # if the player is on the home team
             if forwards[forward]['team'] == home_team:
                 temp_metric_data[forward] = (
-                    metric.apply_relative_scaling(
-                        relative_metrics[metric.get_comparator()]['away'],
-                        temp_metric_data[forward]
-                    )
+                    metric.apply_relative_scaling(relative_metrics[metric.get_comparator()]['away'],
+                        temp_metric_data[forward])
                 )
 
             # if the player is on the away team
             else:
                 temp_metric_data[forward] = (
-                    metric.apply_relative_scaling(
-                        relative_metrics[metric.get_comparator()]['home'],
-                        temp_metric_data[forward]
-                    )
+                    metric.apply_relative_scaling(relative_metrics[metric.get_comparator()]['home'],
+                        temp_metric_data[forward])
                 )
             
             # add the metric to the data set for all forward metrics passed on
@@ -375,19 +366,15 @@ def parse_player_match_data(match_data : dict={}, relative_metrics : dict={},
             # if the player is on the home team
             if defensemen[defenseman]['team'] == home_team:
                 temp_metric_data[defenseman] = (
-                    metric.apply_relative_scaling(
-                        relative_metrics[metric.get_comparator()]['away'],
-                        temp_metric_data[defenseman]
-                    )
+                    metric.apply_relative_scaling(relative_metrics[metric.get_comparator()]['away'],
+                        temp_metric_data[defenseman])
                 )
 
             # if the player is on the away team
             else:
                 temp_metric_data[defenseman] = (
-                    metric.apply_relative_scaling(
-                        relative_metrics[metric.get_comparator()]['home'],
-                        temp_metric_data[defenseman]
-                    )
+                    metric.apply_relative_scaling(relative_metrics[metric.get_comparator()]['home'],
+                        temp_metric_data[defenseman])
                 )
             
             # add the metric to the data set for all forward metrics passed on
@@ -398,34 +385,10 @@ def parse_player_match_data(match_data : dict={}, relative_metrics : dict={},
     metric_data['player_data']['forward_metrics'] = forward_metrics
     metric_data['player_data']['defensemen_metrics'] = defensemen_metrics
     return(metric_data)
-
-
-def parse_play_by_play_data(match_data : dict={}, relative_metrics : list=[]):
-    metric_data = {"play_by_play_data" : {
-        "penalties" : [],
-        "hits" : [],
-        "takeaways" : [],
-        "giveaways" : [],
-        "shots" : [],
-        "faceoffs" : [],
-        "goals" : [],
-    }}
-
-    zone_stats = match_data["game_stats"]["zone_stats"]
-
-    # for now we don't do anything so just move the data links over and return
-    metric_data["play_by_play_data"]["penalties"] = zone_stats["penalties"]
-    metric_data["play_by_play_data"]["hits"] = zone_stats["hits"]
-    metric_data["play_by_play_data"]["takeaways"] = zone_stats["takeaways"]
-    metric_data["play_by_play_data"]["giveaways"] = zone_stats["giveaways"]
-    metric_data["play_by_play_data"]["shots"] = zone_stats["shots"]
-    metric_data["play_by_play_data"]["faceoffs"] = zone_stats["faceoffs"]
-    metric_data["play_by_play_data"]["goals"] = zone_stats["goals"]
-    return(metric_data)
     
 
-def run_match_parser(match_dates : list=[], ranking_date : str="",
-    matches_list : list=[], match_input_queue=None) -> None:
+def run_match_parser(match_dates : list=[], ranking_date : str="", matches_list : list=[],
+    match_input_queue : Queue=None) -> None:
 
     # get all the different parsed trend data dictionaries
     for date in match_dates:
@@ -435,8 +398,7 @@ def run_match_parser(match_dates : list=[], ranking_date : str="",
             # get the home and away team
             away_team = match["game_stats"]["away_team"]
             home_team = match["game_stats"]["home_team"]
-            trends_by_date = get_team_trend_by_date(home_team, away_team,
-                ranking_date)
+            trends_by_date = get_team_trend_by_date(home_team, away_team, ranking_date)
 
             ##################### PLAYERS ######################
             goalies = {}
@@ -456,8 +418,7 @@ def run_match_parser(match_dates : list=[], ranking_date : str="",
                 # on if they played at least 1 second of game time.
                 time_on_ice = (
                     float(players[player_by_ID]["time_on_ice"].split(":")[0]) +
-                    (float(players[player_by_ID]["time_on_ice"].split(":")[1]) 
-                        / 60)
+                    (float(players[player_by_ID]["time_on_ice"].split(":")[1]) / 60)
                 )
                 if time_on_ice > 0:
                     stats = players[player_by_ID]
@@ -487,8 +448,7 @@ def run_match_parser(match_dates : list=[], ranking_date : str="",
                 # on if they played at least 1 second of game time.
                 time_on_ice = (
                     float(players[player_by_ID]["time_on_ice"].split(":")[0]) +
-                    (float(players[player_by_ID]["time_on_ice"].split(":")[1]) 
-                        / 60)
+                    (float(players[player_by_ID]["time_on_ice"].split(":")[1]) / 60)
                 )
                 if time_on_ice > 0:
                     stats = players[player_by_ID]
@@ -506,14 +466,11 @@ def run_match_parser(match_dates : list=[], ranking_date : str="",
             # feed the match information with the scale factors for each team
             # into the match parser which will call all metrics to get all
             # relevant information required
-            match_input_queue.put((parse_team_match_data,
-                (match, trends_by_date)))
-            match_input_queue.put((parse_player_match_data,
-                (match, trends_by_date, [goalies, forwards, defensemen])))
+            match_input_queue.put((parse_team_match_data, (match, trends_by_date)))
+            match_input_queue.put((parse_player_match_data, (match, trends_by_date, [goalies, forwards, defensemen])))
             
 
-def plot_uncorrected_team_metrics(game_types : str="R",
-    plotting_queue=None) -> None:
+def plot_uncorrected_team_metrics(game_types : str="R", plotting_queue : Queue=None) -> None:
     if game_types == "R":
         prefix = "Reg_Season_"
     else:
@@ -527,17 +484,16 @@ def plot_uncorrected_team_metrics(game_types : str="R",
         # as a list thjat can be looped through with the same format for each
         # element
         for data_set in arg_list:
-            write_out_file(data_set["data_file_name"], data_set["title_args"],
-                data_set["data_dict"])
-            plotting_queue.put((plot_data_set, (
-                data_set["data_file_name"],
-                data_set["title_args"], 0.0, 0.0, [], data_set["graph_name"],
-                data_set["ascending_order"]
-            )))
+            write_out_file(data_set["data_file_name"], data_set["title_args"], data_set["data_dict"])
+            plotting_queue.put(
+                (
+                    plot_data_set, (data_set["data_file_name"], data_set["title_args"], 0.0, 0.0, [],
+                        data_set["graph_name"], data_set["ascending_order"])
+                )
+            )
 
 
-def plot_corrected_team_metrics(game_types : str="R",
-    plotting_queue=None) -> None:
+def plot_corrected_team_metrics(game_types : str="R", plotting_queue : Queue=None) -> None:
     if game_types == "R":
         prefix = "Reg_Season_"
     else:
@@ -551,37 +507,33 @@ def plot_corrected_team_metrics(game_types : str="R",
         # as a list thjat can be looped through with the same format for each
         # element
         for data_set in arg_list:
-            write_out_file(data_set["data_file_name"], data_set["title_args"],
-                data_set["data_dict"])
-            plotting_queue.put((plot_data_set, (
-                data_set["data_file_name"],
-                data_set["title_args"], 0.0, 0.0, [], data_set["graph_name"],
-                data_set["ascending_order"]
-            )))
+            write_out_file(data_set["data_file_name"], data_set["title_args"], data_set["data_dict"])
+            plotting_queue.put(
+                (
+                    plot_data_set, (data_set["data_file_name"], data_set["title_args"], 0.0, 0.0, [],
+                        data_set["graph_name"], data_set["ascending_order"])
+                )
+            )
 
 
-def plot_combined_team_metrics(game_types : str="R", plotting_queue=None) \
-                                                                        -> None:
+def plot_combined_team_metrics(game_types : str="R", plotting_queue : Queue=None) -> None:
     if game_types == "R":
         prefix = "Reg_Season_"
     else:
         prefix = "Post_Season_"
     write_out_file(
-        "Output_Files/Team_Files/Instance_Files/{}TotalRating.csv".format(
-            prefix
-        ),
-        ["Team", "Total Rating"], team_total_rating)
+        "Output_Files/Team_Files/Instance_Files/{}TotalRating.csv".format( prefix ),
+        ["Team", "Total Rating"], team_total_rating
+    )
     plotting_queue.put((plot_data_set,
-        ("Output_Files/Team_Files/Instance_Files/{}TotalRating.csv".format(
-            prefix
-        ),
+        ("Output_Files/Team_Files/Instance_Files/{}TotalRating.csv".format( prefix ),
         ["Team", "Total Rating"], 1.0, 0.0, sigmoid_ticks,
         "Graphs/Teams/Final_Rating_Score/{}final_rating_score.png".format(
             prefix
         ))))
     
 
-def plot_trend_team_metrics(game_types : str="R", plotting_queue=None) -> None:
+def plot_trend_team_metrics(game_types : str="R", plotting_queue : Queue=None) -> None:
     if game_types == "R":
         prefix = "Reg_Season_"
     else:
@@ -595,8 +547,7 @@ def plot_trend_team_metrics(game_types : str="R", plotting_queue=None) -> None:
         # as a list thjat can be looped through with the same format for each
         # element
         for data_set in arg_list:
-            update_trend_file(data_set["data_file_name"],
-                data_set["data_dict"], metric.name + "_Trend")
+            update_trend_file(data_set["data_file_name"], data_set["data_dict"], metric.name + "_Trend")
             plotting_queue.put((plot_team_trend_set, (
                 data_set["data_file_name"], data_set["title_args"], 1.1, -.1,
                 sigmoid_ticks, data_set["graph_name"]
@@ -604,14 +555,10 @@ def plot_trend_team_metrics(game_types : str="R", plotting_queue=None) -> None:
 
     # absolute ranking
     update_trend_file(
-        "Output_Files/Team_Files/Trend_Files/{}AbsoluteRankings.csv".format(
-            prefix
-        ),
+        "Output_Files/Team_Files/Trend_Files/{}AbsoluteRankings.csv".format( prefix ),
         ranking_absolutes, "Absolute Ranking")
     plotting_queue.put((plot_team_trend_set,
-        ("Output_Files/Team_Files/Trend_Files/{}AbsoluteRankings.csv".format(
-            prefix
-        ),
+        ("Output_Files/Team_Files/Trend_Files/{}AbsoluteRankings.csv".format( prefix ),
         ["Rating Date", "Absolute Ranking"], 0, 33, range(1, 33, 1),
         "Graphs/Teams/Final_Rating_Score/{}absolute_ranking_trend.png".format(
             prefix
@@ -619,14 +566,10 @@ def plot_trend_team_metrics(game_types : str="R", plotting_queue=None) -> None:
 
     # average ranking
     update_trend_file(
-        "Output_Files/Team_Files/Trend_Files/{}AverageRankings.csv".format(
-            prefix
-        ),
+        "Output_Files/Team_Files/Trend_Files/{}AverageRankings.csv".format( prefix ),
         ranking_averages, "Average Ranking")
     plotting_queue.put((plot_team_trend_set,
-        ("Output_Files/Team_Files/Trend_Files/{}AverageRankings.csv".format(
-            prefix
-        ),
+        ("Output_Files/Team_Files/Trend_Files/{}AverageRankings.csv".format( prefix ),
         ["Rating Date", "Average Ranking"], 0, 33, range(1, 33, 1),
         "Graphs/Teams/Final_Rating_Score/{}average_ranking_trend.png".format(
             prefix
@@ -634,31 +577,24 @@ def plot_trend_team_metrics(game_types : str="R", plotting_queue=None) -> None:
 
     # final rating
     update_trend_file(
-        "Output_Files/Team_Files/Trend_Files/{}RatingScore.csv".format(
-            prefix
-        ),
+        "Output_Files/Team_Files/Trend_Files/{}RatingScore.csv".format( prefix ),
         total_rating_trend, "Rating Score")
     plotting_queue.put((plot_team_trend_set,
-        ("Output_Files/Team_Files/Trend_Files/{}RatingScore.csv".format(
-            prefix
-        ),
+        ("Output_Files/Team_Files/Trend_Files/{}RatingScore.csv".format( prefix ),
         ["Rating Date", "Rating Score"], 1.1, -.1, sigmoid_ticks,
         "Graphs/Teams/Final_Rating_Score/{}rating_score_trend.png".format(
             prefix
         ))))
 
 
-def plot_supplimental_team_metrics(game_types : str="R", plotting_queue=None) \
-                                                                        -> None:
+def plot_supplimental_team_metrics(game_types : str="R", plotting_queue : Queue=None) -> None:
     if game_types == "R":
         prefix = "Reg_Season_"
     else:
         prefix = "Post_Season_"
 
     plotting_queue.put((plot_quadrant_set,
-        ("Output_Files/Team_Files/Instance_Files/{}finishing_corrected.csv".format(
-            prefix
-        ),
+        ("Output_Files/Team_Files/Instance_Files/{}finishing_corrected.csv".format( prefix ),
         "Output_Files/Team_Files/Instance_Files/{}shot_quality_corrected.csv".format(
             prefix
         ),
@@ -669,8 +605,7 @@ def plot_supplimental_team_metrics(game_types : str="R", plotting_queue=None) \
     )))
     
 
-def plot_average_player_team_metrics(game_types : str="R",
-    plotting_queue=None) -> None:
+def plot_average_player_team_metrics(game_types : str="R", plotting_queue : Queue=None) -> None:
     if game_types == "R":
         prefix = "Reg_Season_"
     else:
@@ -678,14 +613,10 @@ def plot_average_player_team_metrics(game_types : str="R",
 
     # Average Goalie Ranking
     write_out_file(
-        "Output_Files/Team_Files/Instance_Files/{}AvgGoalie.csv".format(
-            prefix
-        ),
+        "Output_Files/Team_Files/Instance_Files/{}AvgGoalie.csv".format( prefix ),
         ["Team", "Average Goalie"], average_goalie_rating)
     plotting_queue.put((plot_data_set,
-        ("Output_Files/Team_Files/Instance_Files/{}AvgGoalie.csv".format(
-            prefix
-        ),
+        ("Output_Files/Team_Files/Instance_Files/{}AvgGoalie.csv".format( prefix ),
         ["Team", "Average Goalie"], 0.0, 0.0, [],
         "Graphs/Teams/Average_Player_Ratings/{}".format(prefix) +
             "average_goalie_rating.png",
@@ -694,14 +625,10 @@ def plot_average_player_team_metrics(game_types : str="R",
     
     # Average Forward Ranking
     write_out_file(
-        "Output_Files/Team_Files/Instance_Files/{}AvgForward.csv".format(
-            prefix
-        ),
+        "Output_Files/Team_Files/Instance_Files/{}AvgForward.csv".format( prefix ),
         ["Team", "Average Forward"], average_forward_rating)
     plotting_queue.put((plot_data_set,
-        ("Output_Files/Team_Files/Instance_Files/{}AvgForward.csv".format(
-            prefix
-        ),
+        ("Output_Files/Team_Files/Instance_Files/{}AvgForward.csv".format( prefix ),
         ["Team", "Average Forward"], 0.0, 0.0, [],
         "Graphs/Teams/Average_Player_Ratings/{}".format(prefix) +
             "average_forward_rating.png",
@@ -710,14 +637,10 @@ def plot_average_player_team_metrics(game_types : str="R",
     
     # Average Defensemen Ranking
     write_out_file(
-        "Output_Files/Team_Files/Instance_Files/{}AvgDefenseman.csv".format(
-            prefix
-        ),
+        "Output_Files/Team_Files/Instance_Files/{}AvgDefenseman.csv".format( prefix ),
         ["Team", "Average Defenseman"], average_defenseman_rating)
     plotting_queue.put((plot_data_set,
-        ("Output_Files/Team_Files/Instance_Files/{}AvgDefenseman.csv".format(
-            prefix
-        ),
+        ("Output_Files/Team_Files/Instance_Files/{}AvgDefenseman.csv".format( prefix ),
         ["Team", "Average Defenseman"], 0.0, 0.0, [],
         "Graphs/Teams/Average_Player_Ratings/" +
             "{}average_defenseman_rating.png".format(prefix),
@@ -729,8 +652,7 @@ def plot_average_player_team_metrics(game_types : str="R",
         "Output_Files/Team_Files/Instance_Files/{}AvgPlayer.csv".format(prefix),
         ["Team", "Average Player"], average_player_rating)
     plotting_queue.put((plot_data_set,
-        ("Output_Files/Team_Files/Instance_Files/{}AvgPlayer.csv".format(
-            prefix),
+        ("Output_Files/Team_Files/Instance_Files/{}AvgPlayer.csv".format( prefix),
         ["Team", "Average Player"], 0.0, 0.0, [],
         "Graphs/Teams/Average_Player_Ratings/{}".format(prefix) +
             "average_player_rating.png",
@@ -738,8 +660,7 @@ def plot_average_player_team_metrics(game_types : str="R",
     ))
 
 
-def plot_uncorrected_player_metrics(game_types : str="R",
-    plotting_queue=None) -> None:
+def plot_uncorrected_player_metrics(game_types : str="R", plotting_queue : Queue=None) -> None:
     if game_types == "R":
         prefix = "Reg_Season_"
     else:
@@ -801,8 +722,7 @@ def plot_uncorrected_player_metrics(game_types : str="R",
             )))
 
 
-def plot_corrected_player_metrics(game_types : str="R",
-    plotting_queue=None) -> None:
+def plot_corrected_player_metrics(game_types : str="R", plotting_queue : Queue=None) -> None:
     if game_types == "R":
         prefix = "Reg_Season_"
     else:
@@ -877,7 +797,7 @@ def plot_combined_player_metrics(game_types : str="R") -> None:
         ["Goalie", "Total Rating", "Team"], goalie_total_rating, goalie_teams)
     plot_player_ranking(
         "Output_Files/Player_Files/Instance_Files/{}".format(prefix) +
-            "Goalie_Total_Rating.csv".format(prefix),
+            "Goalie_Total_Rating.csv",
         ["Goalie", "Total Rating"], 1.0, 0.0, sigmoid_ticks,
         "Graphs/Goalies/Total_Rating/{}goalie_total_rating.png".format(prefix))
     
@@ -891,9 +811,7 @@ def plot_combined_player_metrics(game_types : str="R") -> None:
         "Output_Files/Player_Files/Instance_Files/" +
             "{}Forward_Total_Rating.csv".format(prefix),
         ["Forward", "Total Rating"], 1.0, 0.0, sigmoid_ticks,
-        "Graphs/Forward/Total_Rating/{}forward_total_rating.png".format(
-            prefix
-    ))
+        "Graphs/Forward/Total_Rating/{}forward_total_rating.png".format( prefix ))
 
     # Defense
     write_out_player_file(
@@ -906,17 +824,13 @@ def plot_combined_player_metrics(game_types : str="R") -> None:
             "{}Defensemen_Total_Rating.csv".format(prefix),
         ["Defensemen", "Total Rating"], 1.0, 0.0, sigmoid_ticks,
         "Graphs/Defensemen/Total_Rating/" +
-            "{}defensemen_total_rating.png".format(prefix
-    ))
+            "{}defensemen_total_rating.png".format(prefix ))
 
 
-def combine_all_team_factors() -> None:
-
-    # calculate the final rating for all teams using the forms above
+def combine_all_team_factors() -> None: # calculate the final rating for all teams using the forms above
     for team in clutch_metric.get_final_rating_dict().keys():
         team_total_rating[team] = (
-            (clutch_metric.get_final_rating_dict()[team] *
-                team_weights['clutch_weight']) +
+            (clutch_metric.get_final_rating_dict()[team] * team_weights['clutch_weight']) +
             (goal_differential_metric.get_final_rating_dict()[team] *
                 team_weights['goal_diff_weight']) +
             (penalty_kill_metric.get_final_rating_dict()[team] *
@@ -933,18 +847,14 @@ def combine_all_team_factors() -> None:
 
 
 def scale_all_goalie_data() -> None:
-    utilization_metric.scale_rating("G",
-        strength_of_schedule_metric.get_games_played_dict(), goalie_teams)
+    utilization_metric.scale_rating("G", strength_of_schedule_metric.get_games_played_dict(), goalie_teams)
     apply_sigmoid_correction(utilization_metric.get_final_rating_dict("G"))
 
-    discipline_metric.scale_rating("G",
-        utilization_metric.get_final_rating_dict("G"))
+    discipline_metric.scale_rating("G", utilization_metric.get_final_rating_dict("G"))
 
-    goals_against_metric.scale_rating("G",
-        utilization_metric.get_final_rating_dict("G"))
+    goals_against_metric.scale_rating("G", utilization_metric.get_final_rating_dict("G"))
     
-    save_consistency_metric.scale_rating("G",
-        utilization_metric.get_final_rating_dict("G"))
+    save_consistency_metric.scale_rating("G", utilization_metric.get_final_rating_dict("G"))
 
     save_percentage_metric.scale_rating(
         {'game_time' : utilization_metric.get_base_rating_dict("G"),
@@ -956,68 +866,50 @@ def scale_all_goalie_data() -> None:
 
 
 def scale_all_forward_data() -> None:
-    utilization_metric.scale_rating("C",
-        strength_of_schedule_metric.get_games_played_dict(), forward_teams)
+    utilization_metric.scale_rating("C", strength_of_schedule_metric.get_games_played_dict(), forward_teams)
     apply_sigmoid_correction(utilization_metric.get_final_rating_dict("C"))
 
-    blocked_shots_metric.scale_rating("C",
-        shot_differential_metric.get_final_rating_dict(), forward_teams)
+    blocked_shots_metric.scale_rating("C", shot_differential_metric.get_final_rating_dict(), forward_teams)
 
-    contributing_games_metric.scale_rating("C",
-        utilization_metric.get_final_rating_dict("C"))
+    contributing_games_metric.scale_rating("C", utilization_metric.get_final_rating_dict("C"))
 
-    discipline_metric.scale_rating("C",
-        utilization_metric.get_final_rating_dict("C"))
+    discipline_metric.scale_rating("C", utilization_metric.get_final_rating_dict("C"))
 
-    hitting_metric.scale_rating("C",
-        utilization_metric.get_final_rating_dict("C"))
+    hitting_metric.scale_rating("C", utilization_metric.get_final_rating_dict("C"))
 
-    multipoint_game_metric.scale_rating("C",
-        utilization_metric.get_final_rating_dict("C"))
+    multipoint_game_metric.scale_rating("C", utilization_metric.get_final_rating_dict("C"))
 
-    plus_minus_metric.scale_rating("C",
-        utilization_metric.get_final_rating_dict("C"))
+    plus_minus_metric.scale_rating("C", utilization_metric.get_final_rating_dict("C"))
 
-    total_points_metric.scale_rating("C",
-        utilization_metric.get_final_rating_dict("C"))
+    total_points_metric.scale_rating("C", utilization_metric.get_final_rating_dict("C"))
 
-    turnovers_metric.scale_rating("C",
-        utilization_metric.get_final_rating_dict("C"))
+    turnovers_metric.scale_rating("C", utilization_metric.get_final_rating_dict("C"))
 
 
 def scale_all_defense_data() -> None:
-    utilization_metric.scale_rating("D",
-        strength_of_schedule_metric.get_games_played_dict(), defensemen_teams)
+    utilization_metric.scale_rating("D", strength_of_schedule_metric.get_games_played_dict(), defensemen_teams)
     apply_sigmoid_correction(utilization_metric.get_final_rating_dict("D"))
 
-    blocked_shots_metric.scale_rating("D",
-        shot_differential_metric.get_final_rating_dict(), defensemen_teams)
+    blocked_shots_metric.scale_rating("D", shot_differential_metric.get_final_rating_dict(), defensemen_teams)
 
-    contributing_games_metric.scale_rating("D",
-        utilization_metric.get_final_rating_dict("D"))
+    contributing_games_metric.scale_rating("D", utilization_metric.get_final_rating_dict("D"))
 
-    discipline_metric.scale_rating("D",
-        utilization_metric.get_final_rating_dict("D"))
+    discipline_metric.scale_rating("D", utilization_metric.get_final_rating_dict("D"))
 
-    hitting_metric.scale_rating("D",
-        utilization_metric.get_final_rating_dict("D"))
+    hitting_metric.scale_rating("D", utilization_metric.get_final_rating_dict("D"))
 
-    multipoint_game_metric.scale_rating("D",
-        utilization_metric.get_final_rating_dict("D"))
+    multipoint_game_metric.scale_rating("D", utilization_metric.get_final_rating_dict("D"))
 
-    plus_minus_metric.scale_rating("D",
-        utilization_metric.get_final_rating_dict("D"))
+    plus_minus_metric.scale_rating("D", utilization_metric.get_final_rating_dict("D"))
 
-    total_points_metric.scale_rating("D",
-        utilization_metric.get_final_rating_dict("D"))
+    total_points_metric.scale_rating("D", utilization_metric.get_final_rating_dict("D"))
 
-    turnovers_metric.scale_rating("D",
-        utilization_metric.get_final_rating_dict("D"))
+    turnovers_metric.scale_rating("D", utilization_metric.get_final_rating_dict("D"))
     
 
 def run_played_game_parser_engine(game_types : str="R", game_list : dict={},
-    match_input_queue=None, match_output_queue=None,
-    plotting_queue=None, dummy_queue=None):
+    match_input_queue : Queue=None, match_output_queue : Queue=None,
+    plotting_queue : Queue=None, dummy_queue : Queue=None) -> None:
 
     # loop through all gathered match dates until we have parsed all data
     sorted_date_list = sorted(game_list)
@@ -1045,8 +937,7 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={},
         # otherwise we are doing it based on a specific day of the week
         else:
             parsed_date = date.split("-")
-            parsed_date = datetime.date(int(parsed_date[0]),
-                int(parsed_date[1]), int(parsed_date[2]))
+            parsed_date = datetime.date(int(parsed_date[0]), int(parsed_date[1]), int(parsed_date[2]))
             if parsed_date.weekday() == TREND_DAY:
                 ranking_dates.append(date)
                 all_ranking_periods.append(ranking_period)
@@ -1060,9 +951,7 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={},
     start = time.time()
     for ranking_period in all_ranking_periods:
         print("{} -> {}".format(ranking_period[0], ranking_period[-1]))
-        update_progress_text(
-            "Parsing Dates: {} to {}".format(ranking_period[0], ranking_period[-1])
-        )
+        update_progress_text( "Parsing Dates: {} to {}".format(ranking_period[0], ranking_period[-1]) )
 
         # determine if this is the last date in the date list
         if ranking_period == all_ranking_periods[-1]:
@@ -1072,15 +961,13 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={},
         subprocess_count = 32
         metric_process_list = []
         for i in range(subprocess_count):
-            metric_process_list.append(Process(target=worker_node,
-                args=(match_input_queue, match_output_queue))
+            metric_process_list.append(Process(target=worker_node, args=(match_input_queue, match_output_queue))
             )
         for process in metric_process_list:
             process.start()
 
         # feed in matches until all those in the current date have been parsed
-        run_match_parser(ranking_period, last_ranking_date, game_list,
-            match_input_queue)
+        run_match_parser(ranking_period, last_ranking_date, game_list, match_input_queue)
 
         # let the metric workers know there are no more matches
         for i in range(subprocess_count):
@@ -1095,39 +982,25 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={},
                 if "player_data" in output_list.keys():
 
                     # Goalies
-                    goalie_metrics = (
-                        output_list["player_data"]['goalie_metrics']
-                    )
+                    goalie_metrics = ( output_list["player_data"]['goalie_metrics'] )
                     for metric in goalie_metrics_list:
                         metric.add_match_data(goalie_metrics[metric.name], "G")
                     for goalie in goalie_metrics['utilization'].keys():
-                        goalie_teams[goalie] = (
-                            goalie_metrics['utilization'][goalie]['team']
-                        )
+                        goalie_teams[goalie] = ( goalie_metrics['utilization'][goalie]['team'] )
 
                     # Forwards
-                    forward_metrics = (
-                        output_list['player_data']['forward_metrics']
-                    )
+                    forward_metrics = ( output_list['player_data']['forward_metrics'] )
                     for metric in player_metrics_list:
                         metric.add_match_data(forward_metrics[metric.name], "C")
                     for forward in forward_metrics['utilization'].keys():
-                        forward_teams[forward] = (
-                            forward_metrics['utilization'][forward]['team']
-                        )
+                        forward_teams[forward] = ( forward_metrics['utilization'][forward]['team'] )
 
                     # Defensemen
-                    defensemen_metrics = (
-                        output_list['player_data']['defensemen_metrics']
-                    )
+                    defensemen_metrics = ( output_list['player_data']['defensemen_metrics'] )
                     for metric in player_metrics_list:
-                        metric.add_match_data(defensemen_metrics[metric.name],
-                            "D")
+                        metric.add_match_data(defensemen_metrics[metric.name], "D")
                     for defenseman in defensemen_metrics['utilization'].keys():
-                        defensemen_teams[defenseman] = (
-                            defensemen_metrics['utilization'][defenseman][
-                                'team']
-                        )
+                        defensemen_teams[defenseman] = ( defensemen_metrics['utilization'][defenseman][ 'team'] )
 
                 # teams
                 else:
@@ -1153,8 +1026,7 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={},
             # now start the processes for plotting
             plotting_process_list = []
             for i in range(subprocess_count):
-                plotting_process_list.append(Process(target=worker_node,
-                    args=(plotting_queue, dummy_queue))
+                plotting_process_list.append(Process(target=worker_node, args=(plotting_queue, dummy_queue))
                 )
             for process in plotting_process_list:
                 process.start()
@@ -1166,8 +1038,7 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={},
         # apply sigmoid correction for each Team Metric
         for metric in team_metrics:
             for component in metric.get_correction_arg_list():
-                apply_sigmoid_correction(component["component_score"],
-                    component["asccending"])
+                apply_sigmoid_correction(component["component_score"], component["asccending"])
 
         # write out any plots after sigmoid correction
         if final_date:
@@ -1233,20 +1104,17 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={},
         # Goalies
         for metric in goalie_metrics_list:
             for component in metric.get_correction_arg_list("G"):
-                apply_sigmoid_correction(component["component_score"],
-                    component["asccending"])
+                apply_sigmoid_correction(component["component_score"], component["asccending"])
 
         # Forwards
         for metric in player_metrics_list:
             for component in metric.get_correction_arg_list("C"):
-                apply_sigmoid_correction(component["component_score"],
-                    component["asccending"])
+                apply_sigmoid_correction(component["component_score"], component["asccending"])
 
         # Defensemen
         for metric in player_metrics_list:
             for component in metric.get_correction_arg_list("D"):
-                apply_sigmoid_correction(component["component_score"],
-                    component["asccending"])
+                apply_sigmoid_correction(component["component_score"], component["asccending"])
         if final_date:
             print("Plot Player data after correction")
             plot_corrected_player_metrics(game_types, plotting_queue)
@@ -1255,8 +1123,7 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={},
         # Goalies
         for goalie in utilization_metric.get_final_rating_dict("G").keys():
             goalie_total_rating[goalie] = (
-                (utilization_metric.get_final_rating_dict("G")[goalie] *
-                    goalie_weights['utilization_weight']) +
+                (utilization_metric.get_final_rating_dict("G")[goalie] * goalie_weights['utilization_weight']) +
                 (discipline_metric.get_final_rating_dict("G")[goalie] *
                     goalie_weights['discipline_weight']) +
                 (goals_against_metric.get_final_rating_dict("G")[goalie] *
@@ -1268,19 +1135,14 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={},
             )
             goalie_total_rating[goalie] *= (1 - EYE_TEST_WEIGHT)
             if goalie in player_eye_test_rating.keys():
-                goalie_total_rating[goalie] += (
-                    EYE_TEST_WEIGHT * float(player_eye_test_rating[goalie])
-                )
+                goalie_total_rating[goalie] += ( EYE_TEST_WEIGHT * float(player_eye_test_rating[goalie]) )
             else:
-                goalie_total_rating[goalie] += (
-                    goalie_total_rating[goalie] * EYE_TEST_WEIGHT
-                )
+                goalie_total_rating[goalie] += ( goalie_total_rating[goalie] * EYE_TEST_WEIGHT )
 
         # Forwards
         for forward in utilization_metric.get_final_rating_dict("C").keys():
             forward_total_rating[forward] = (
-                (hitting_metric.get_final_rating_dict("C")[forward] *
-                    forward_weights['hits_weight']) +
+                (hitting_metric.get_final_rating_dict("C")[forward] * forward_weights['hits_weight']) +
                 (blocked_shots_metric.get_final_rating_dict("C")[forward] *
                     forward_weights['shot_blocking_weight']) +
                 (utilization_metric.get_final_rating_dict("C")[forward] *
@@ -1300,19 +1162,14 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={},
             )
             forward_total_rating[forward] *= (1 - EYE_TEST_WEIGHT)
             if forward in player_eye_test_rating.keys():
-                forward_total_rating[forward] += (
-                    EYE_TEST_WEIGHT * float(player_eye_test_rating[forward])
-                )
+                forward_total_rating[forward] += ( EYE_TEST_WEIGHT * float(player_eye_test_rating[forward]) )
             else:
-                forward_total_rating[forward] += (
-                    forward_total_rating[forward] * EYE_TEST_WEIGHT
-                )
+                forward_total_rating[forward] += ( forward_total_rating[forward] * EYE_TEST_WEIGHT )
 
         # Defense
         for defensemen in utilization_metric.get_final_rating_dict("D").keys():
             defensemen_total_rating[defensemen] = (
-                (hitting_metric.get_final_rating_dict("D")[defensemen] *
-                    defenseman_weights['hits_weight']) +
+                (hitting_metric.get_final_rating_dict("D")[defensemen] * defenseman_weights['hits_weight']) +
                 (blocked_shots_metric.get_final_rating_dict("D")[defensemen] *
                     defenseman_weights['shot_blocking_weight']) +
                 (utilization_metric.get_final_rating_dict("D")[defensemen] *
@@ -1332,13 +1189,9 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={},
             )
             defensemen_total_rating[defensemen] *= (1 - EYE_TEST_WEIGHT)
             if defensemen in player_eye_test_rating.keys():
-                defensemen_total_rating[defensemen] += (
-                    EYE_TEST_WEIGHT * float(player_eye_test_rating[defensemen])
-                )
+                defensemen_total_rating[defensemen] += ( EYE_TEST_WEIGHT * float(player_eye_test_rating[defensemen]) )
             else:
-                defensemen_total_rating[defensemen] += (
-                    defensemen_total_rating[defensemen] * EYE_TEST_WEIGHT
-                )
+                defensemen_total_rating[defensemen] += ( defensemen_total_rating[defensemen] * EYE_TEST_WEIGHT )
         if final_date:
             print("Plot Final Player Ratings")
             plot_combined_player_metrics(game_types)
@@ -1362,8 +1215,7 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={},
             ### Goalies ###
             i = 1
             sorted_goalies = \
-                dict(sorted(goalie_total_rating.items(),
-                    key=lambda item: item[1], reverse=True))
+                dict(sorted(goalie_total_rating.items(), key=lambda item: item[1], reverse=True))
             average_goalie_rating.clear()
             for goalie in sorted_goalies:
 
@@ -1386,16 +1238,13 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={},
             for team in average_goalie_rating:
 
                 # calculate goalie average
-                average_goalie_rating[team] = (
-                    average_goalie_rating[team][0] /
-                        average_goalie_rating[team][1])
+                average_goalie_rating[team] = ( average_goalie_rating[team][0] / average_goalie_rating[team][1])
             
             
             ### Forwards ###
             i = 1
             sorted_forward = \
-                dict(sorted(forward_total_rating.items(),
-                    key=lambda item: item[1], reverse=True))
+                dict(sorted(forward_total_rating.items(), key=lambda item: item[1], reverse=True))
             average_forward_rating.clear()
             for forward in sorted_forward:
 
@@ -1418,16 +1267,13 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={},
             for team in average_forward_rating:
 
                 # calculate forward average
-                average_forward_rating[team] = (
-                    average_forward_rating[team][0] /
-                        average_forward_rating[team][1])
+                average_forward_rating[team] = ( average_forward_rating[team][0] / average_forward_rating[team][1])
             
             
             ### Defensemen ###
             i = 1
             sorted_defenseman = \
-                dict(sorted(defensemen_total_rating.items(),
-                    key=lambda item: item[1], reverse=True))
+                dict(sorted(defensemen_total_rating.items(), key=lambda item: item[1], reverse=True))
             average_defenseman_rating.clear()
             for defenseman in sorted_defenseman:
                 
@@ -1462,8 +1308,7 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={},
             # then average those three 1-32 rankings to get an overall
             # roster ranking that gives each position group equal weight
             # regardless of how many players were counted for it.
-            for ranking_dict in (average_goalie_rating,
-                    average_defenseman_rating, average_forward_rating):
+            for ranking_dict in (average_goalie_rating, average_defenseman_rating, average_forward_rating):
                 ranking_list = []
                 for team, rating in ranking_dict.items():
                     ranking_list.append(tuple((team, rating)))
@@ -1515,8 +1360,7 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={},
         with open("Output_Files/Team_Files/Instance_Files/{}".format(prefix) +
                 "TotalRating.csv",
             'r', newline='', encoding='utf-16') as csv_read_file:
-            csv_reader = csv.reader(csv_read_file, delimiter='\t',
-                quotechar='|', quoting=csv.QUOTE_MINIMAL)
+            csv_reader = csv.reader(csv_read_file, delimiter='\t', quotechar='|', quoting=csv.QUOTE_MINIMAL)
             for row in csv_reader:
                 if header_row:
                     header_row = False
@@ -1528,8 +1372,7 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={},
         with open(
             "Output_Files/Team_Files/Trend_Files/TeamYearlyRanking.csv",
             'a+', newline='', encoding='utf-16') as csv_write_file:
-            csv_writer = csv.writer(csv_write_file, delimiter=',',
-                quotechar='|', quoting=csv.QUOTE_MINIMAL)
+            csv_writer = csv.writer(csv_write_file, delimiter=',', quotechar='|', quoting=csv.QUOTE_MINIMAL)
             for row in row_list:
                 writeout = [SEASON[0:4] + "-" + SEASON[4:]]
                 writeout.append(row[0])
@@ -1555,8 +1398,7 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={},
             "Output_Files/Player_Files/Instance_Files/{}".format(prefix) +
                 "Goalie_Total_Rating.csv",
             'r', newline='', encoding='utf-16') as csv_read_file:
-            csv_reader = csv.reader(csv_read_file, delimiter='\t',
-                quotechar='|', quoting=csv.QUOTE_MINIMAL)
+            csv_reader = csv.reader(csv_read_file, delimiter='\t', quotechar='|', quoting=csv.QUOTE_MINIMAL)
             for row in csv_reader:
                 if header_row:
                     header_row = False
@@ -1571,12 +1413,10 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={},
         with open(
             "Output_Files/Player_Files/Trend_Files/GoalieYearlyRanking.csv",
             'a+', newline='', encoding='utf-16') as csv_write_file:
-            csv_writer = csv.writer(csv_write_file, delimiter=',',
-                quotechar='|', quoting=csv.QUOTE_MINIMAL)
+            csv_writer = csv.writer(csv_write_file, delimiter=',', quotechar='|', quoting=csv.QUOTE_MINIMAL)
             for row in row_list:
                 writeout = [SEASON[0:4] + "-" + SEASON[4:]]
-                writeout.append(
-                    row[0].split(" ")[1] + " " + row[0].split(" ")[2])
+                writeout.append( row[0].split(" ")[1] + " " + row[0].split(" ")[2])
                 writeout.append(row[2])
                 writeout.append(row[1])
                 csv_writer.writerow(writeout)
@@ -1598,8 +1438,7 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={},
             "Output_Files/Player_Files/Instance_Files/{}".format(prefix) +
                 "Forward_Total_Rating.csv",
             'r', newline='', encoding='utf-16') as csv_read_file:
-            csv_reader = csv.reader(csv_read_file, delimiter='\t',
-                quotechar='|', quoting=csv.QUOTE_MINIMAL)
+            csv_reader = csv.reader(csv_read_file, delimiter='\t', quotechar='|', quoting=csv.QUOTE_MINIMAL)
             for row in csv_reader:
                 if header_row:
                     header_row = False
@@ -1614,12 +1453,10 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={},
         with open(
             "Output_Files/Player_Files/Trend_Files/ForwardYearlyRanking.csv",
             'a+', newline='', encoding='utf-16') as csv_write_file:
-            csv_writer = csv.writer(csv_write_file, delimiter=',',
-                quotechar='|', quoting=csv.QUOTE_MINIMAL)
+            csv_writer = csv.writer(csv_write_file, delimiter=',', quotechar='|', quoting=csv.QUOTE_MINIMAL)
             for row in row_list:
                 writeout = [SEASON[0:4] + "-" + SEASON[4:]]
-                writeout.append(
-                    row[0].split(" ")[1] + " " + row[0].split(" ")[2])
+                writeout.append( row[0].split(" ")[1] + " " + row[0].split(" ")[2])
                 writeout.append(row[2])
                 writeout.append(row[1])
                 csv_writer.writerow(writeout)
@@ -1641,8 +1478,7 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={},
             "Output_Files/Player_Files/Instance_Files/{}".format(prefix) +
                 "Defensemen_Total_Rating.csv",
             'r', newline='', encoding='utf-16') as csv_read_file:
-            csv_reader = csv.reader(csv_read_file, delimiter='\t',
-                quotechar='|', quoting=csv.QUOTE_MINIMAL)
+            csv_reader = csv.reader(csv_read_file, delimiter='\t', quotechar='|', quoting=csv.QUOTE_MINIMAL)
             for row in csv_reader:
                 if header_row:
                     header_row = False
@@ -1658,12 +1494,10 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={},
             "Output_Files/Player_Files/Trend_Files" +
                 "/DefensemenYearlyRanking.csv",
             'a+', newline='', encoding='utf-16') as csv_write_file:
-            csv_writer = csv.writer(csv_write_file, delimiter=',',
-                quotechar='|', quoting=csv.QUOTE_MINIMAL)
+            csv_writer = csv.writer(csv_write_file, delimiter=',', quotechar='|', quoting=csv.QUOTE_MINIMAL)
             for row in row_list:
                 writeout = [SEASON[0:4] + "-" + SEASON[4:]]
-                writeout.append(
-                    row[0].split(" ")[1] + " " + row[0].split(" ")[2])
+                writeout.append( row[0].split(" ")[1] + " " + row[0].split(" ")[2])
                 writeout.append(row[2])
                 writeout.append(row[1])
                 csv_writer.writerow(writeout)
@@ -1692,18 +1526,16 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={},
     for dir in \
         os.walk(os.getcwd() + "/Output_Files/Team_Files/Instance_Files"):
         for file in dir[2]:
-            os.remove(os.getcwd() +
-                "/Output_Files/Team_Files/Instance_Files/" + file)
+            os.remove(os.getcwd() + "/Output_Files/Team_Files/Instance_Files/" + file)
     for dir in \
         os.walk(os.getcwd() + "/Output_Files/Player_Files/Instance_Files"):
         for file in dir[2]:
-            os.remove(os.getcwd() +
-                "/Output_Files/Player_Files/Instance_Files/" + file)
+            os.remove(os.getcwd() + "/Output_Files/Player_Files/Instance_Files/" + file)
     """ print("played game parser cleanup")
     print_time_diff(start, time.time()) """
             
 
-def calculate_metric_share(home_rating, away_rating) -> list:
+def calculate_metric_share(home_rating : float=0.0, away_rating : float=0.0) -> list:
     rating_total = home_rating + away_rating
     try:
         # print("Home Rating : ", home_rating, " - Away Rating : ", away_rating)
@@ -1712,6 +1544,7 @@ def calculate_metric_share(home_rating, away_rating) -> list:
         return [home_rating / rating_total, away_rating / rating_total]
     except ZeroDivisionError:
         print("Home Share : ", 0.5, " - Away Share : ", 0.5)
+
         return [0.5, 0.5]
 
 
@@ -1729,6 +1562,7 @@ def calculate_series_predictions(game_types : str="",
 
     # if its a regular season game just calculate base odds
     if game_types == "R":
+
         return
 
     # first calculate the 4-0 odds for either team
@@ -1736,50 +1570,33 @@ def calculate_series_predictions(game_types : str="",
     away_odds = total_away_rating**4
     home_combined_odds = home_odds
     away_combined_odds = away_odds
-    print("4-0 Odds:\n\t{} - {}\n\t{} - {}".format(home_team, home_odds,
-        away_team, away_odds))
+    print("4-0 Odds:\n\t{} - {}\n\t{} - {}".format(home_team, home_odds, away_team, away_odds))
 
     # calculate 4-1 odds
     five_choose_four = 5 - 1
-    home_odds = (
-        five_choose_four * (total_home_rating**4) * (total_away_rating**1)
-    )
-    away_odds = (
-        five_choose_four * (total_away_rating**4) * (total_home_rating*1)
-    )
+    home_odds = ( five_choose_four * (total_home_rating**4) * (total_away_rating**1) )
+    away_odds = ( five_choose_four * (total_away_rating**4) * (total_home_rating*1) )
     home_combined_odds += home_odds
     away_combined_odds += away_odds
-    print("4-1 Odds:\n\t{} - {}\n\t{} - {}".format(home_team, home_odds,
-        away_team, away_odds))
+    print("4-1 Odds:\n\t{} - {}\n\t{} - {}".format(home_team, home_odds, away_team, away_odds))
 
     # calculate 4-2 odds
     six_choose_four = 15 - 5
-    home_odds = (
-        six_choose_four * (total_home_rating**4) * (total_away_rating**2)
-    )
-    away_odds = (
-        six_choose_four * (total_away_rating**4) * (total_home_rating**2)
-    )
+    home_odds = ( six_choose_four * (total_home_rating**4) * (total_away_rating**2) )
+    away_odds = ( six_choose_four * (total_away_rating**4) * (total_home_rating**2) )
     home_combined_odds += home_odds
     away_combined_odds += away_odds
-    print("4-2 Odds:\n\t{} - {}\n\t{} - {}".format(home_team, home_odds,
-        away_team, away_odds))
+    print("4-2 Odds:\n\t{} - {}\n\t{} - {}".format(home_team, home_odds, away_team, away_odds))
 
     # calculate 4-3 odds
     seven_choose_four = 35 - 15
-    home_odds = (
-        seven_choose_four * (total_home_rating**4) * (total_away_rating**3)
-    )
-    away_odds = (
-        seven_choose_four * (total_away_rating**4) * (total_home_rating**3)
-    )
+    home_odds = ( seven_choose_four * (total_home_rating**4) * (total_away_rating**3) )
+    away_odds = ( seven_choose_four * (total_away_rating**4) * (total_home_rating**3) )
     home_combined_odds += home_odds
     away_combined_odds += away_odds
-    print("4-3 Odds:\n\t{} - {}\n\t{} - {}".format(home_team, home_odds,
-        away_team, away_odds))
+    print("4-3 Odds:\n\t{} - {}\n\t{} - {}".format(home_team, home_odds, away_team, away_odds))
     
-    print("Combined Odds:\n\t{} - {}\n\t{} - {}".format(
-        home_team, home_combined_odds, away_team, away_combined_odds))
+    print("Combined Odds:\n\t{} - {}\n\t{} - {}".format( home_team, home_combined_odds, away_team, away_combined_odds))
 
 
 def run_upcoming_game_parser_engine(game_types : str="R", game_list : dict={})\
@@ -1817,19 +1634,14 @@ def run_upcoming_game_parser_engine(game_types : str="R", game_list : dict={})\
 
                 home_stat = 0
             else:
-                home_stat = (
-                    goal_differential_metric.get_final_rating_dict()[home_team]
-                )
+                home_stat = ( goal_differential_metric.get_final_rating_dict()[home_team] )
             if away_team not in goal_differential_metric.get_final_rating_dict(
                 ).keys():
 
                 away_stat = 0
             else:
-                away_stat = (
-                    goal_differential_metric.get_final_rating_dict()[away_team]
-                )
-            goal_differential_ratings = calculate_metric_share(home_stat,
-                away_stat)
+                away_stat = ( goal_differential_metric.get_final_rating_dict()[away_team] )
+            goal_differential_ratings = calculate_metric_share(home_stat, away_stat)
 
             # Penalty Kill
             if home_team not in penalty_kill_metric.get_final_rating_dict(
@@ -1837,17 +1649,13 @@ def run_upcoming_game_parser_engine(game_types : str="R", game_list : dict={})\
 
                 home_stat = 0
             else:
-                home_stat = (
-                    penalty_kill_metric.get_final_rating_dict()[home_team]
-                )
+                home_stat = ( penalty_kill_metric.get_final_rating_dict()[home_team] )
             if away_team not in penalty_kill_metric.get_final_rating_dict(
                 ).keys():
 
                 away_stat = 0
             else:
-                away_stat = (
-                    penalty_kill_metric.get_final_rating_dict()[away_team]
-                )
+                away_stat = ( penalty_kill_metric.get_final_rating_dict()[away_team] )
             penalty_kill_ratings = calculate_metric_share(home_stat, away_stat)
 
             # Power Play
@@ -1856,17 +1664,13 @@ def run_upcoming_game_parser_engine(game_types : str="R", game_list : dict={})\
 
                 home_stat = 0
             else:
-                home_stat = (
-                    power_play_metric.get_final_rating_dict()[home_team]
-                )
+                home_stat = ( power_play_metric.get_final_rating_dict()[home_team] )
             if away_team not in power_play_metric.get_final_rating_dict(
                 ).keys():
 
                 away_stat = 0
             else:
-                away_stat = (
-                    power_play_metric.get_final_rating_dict()[away_team]
-                )
+                away_stat = ( power_play_metric.get_final_rating_dict()[away_team] )
             power_play_ratings = calculate_metric_share(home_stat, away_stat)
 
             # Recent Form
@@ -1875,17 +1679,13 @@ def run_upcoming_game_parser_engine(game_types : str="R", game_list : dict={})\
 
                 home_stat = 0
             else:
-                home_stat = (
-                    recent_form_metric.get_final_rating_dict()[home_team]
-                )
+                home_stat = ( recent_form_metric.get_final_rating_dict()[home_team] )
             if away_team not in recent_form_metric.get_final_rating_dict(
                 ).keys():
 
                 away_stat = 0
             else:
-                away_stat = (
-                    recent_form_metric.get_final_rating_dict()[away_team]
-                )
+                away_stat = ( recent_form_metric.get_final_rating_dict()[away_team] )
             recent_form_ratings = calculate_metric_share(home_stat, away_stat)
 
             # Shot Differential
@@ -1894,35 +1694,25 @@ def run_upcoming_game_parser_engine(game_types : str="R", game_list : dict={})\
 
                 home_stat = 0
             else:
-                home_stat = (
-                    shot_differential_metric.get_final_rating_dict()[home_team]
-                )
+                home_stat = ( shot_differential_metric.get_final_rating_dict()[home_team] )
             if away_team not in shot_differential_metric.get_final_rating_dict(
                 ).keys():
 
                 away_stat = 0
             else:
-                away_stat = (
-                    shot_differential_metric.get_final_rating_dict()[away_team]
-                )
-            shot_differential_ratings = calculate_metric_share(home_stat,
-                away_stat)
+                away_stat = ( shot_differential_metric.get_final_rating_dict()[away_team] )
+            shot_differential_ratings = calculate_metric_share(home_stat, away_stat)
 
             # Strength of Schedule
             if (home_team not in strength_of_schedule_metric.get_final_rating_dict().keys()):
                 home_stat = 0
             else:
-                home_stat = (
-                    strength_of_schedule_metric.get_final_rating_dict()[home_team]
-                )
+                home_stat = ( strength_of_schedule_metric.get_final_rating_dict()[home_team] )
             if (away_team not in strength_of_schedule_metric.get_final_rating_dict().keys()):
                 away_stat = 0
             else:
-                away_stat = (
-                    strength_of_schedule_metric.get_final_rating_dict()[away_team]
-                )
-            strength_of_schedule_ratings = calculate_metric_share(home_stat,
-                away_stat)
+                away_stat = ( strength_of_schedule_metric.get_final_rating_dict()[away_team] )
+            strength_of_schedule_ratings = calculate_metric_share(home_stat, away_stat)
             
             # Player rankings will exist if team has played at all no need for
             # extra checking here (I hope)
@@ -1939,8 +1729,7 @@ def run_upcoming_game_parser_engine(game_types : str="R", game_list : dict={})\
                 average_defenseman_rating[away_team],
                 average_defenseman_rating[home_team])
             
-            team_total_ratings = calculate_metric_share(
-                team_total_rating[home_team], team_total_rating[away_team])
+            team_total_ratings = calculate_metric_share( team_total_rating[home_team], team_total_rating[away_team])
             
             # Combine all ratings into final set
             final_team_ratings[match_key] = [(
@@ -1994,8 +1783,7 @@ def run_upcoming_game_parser_engine(game_types : str="R", game_list : dict={})\
         # TODO make this condition only for post season where series exist
         # in the regular season odds will change more between games and should
         # be rerun each time
-        if ((team_names[0] + "_vs_" + team_names[1]) 
-                not in calculated_matches) and \
+        if ((team_names[0] + "_vs_" + team_names[1]) not in calculated_matches) and \
             ((team_names[1] + "_vs_" + team_names[0]) 
                 not in calculated_matches):
             calculated_matches.append(team_names[0] + "_vs_" + team_names[1])
@@ -2023,9 +1811,7 @@ def run_upcoming_game_parser_engine(game_types : str="R", game_list : dict={})\
                 "Graphs/Teams/Matches/{}.png".format(file_name), odds_list)
             
 
-def gather_match_records():
-    
-    # get all the match data
+def gather_match_records() -> None: # get all the match data
     add_progress_frame()
     update_progress_text("Gathering All Match Data: ")
     match_data_start = time.time()
@@ -2043,7 +1829,7 @@ def gather_match_records():
     close_progress_frame()
 
 
-def run_main_engine():
+def run_main_engine() -> None:
     freeze_support()
 
     # Create this run's worker queues as LOCAL variables and rebind the module
@@ -2070,6 +1856,7 @@ def run_main_engine():
         match_output_queue.close()
         plotting_queue.close()
         dummy_queue.close()
+
         return
 
     # try/finally so the four queues are closed on EVERY exit path (success or
@@ -2186,8 +1973,7 @@ def run_main_program() -> None:
 if __name__ == "__main__":
     # Running this file directly must still work: put the repository root on
     # the path so the absolute Ranking_Engine imports resolve, then launch.
-    _repository_root = os.path.abspath(
-        os.path.join(os.path.dirname(__file__), "..", ".."))
+    _repository_root = os.path.abspath( os.path.join(os.path.dirname(__file__), "..", ".."))
     if _repository_root not in sys.path:
         sys.path.insert(0, _repository_root)
 

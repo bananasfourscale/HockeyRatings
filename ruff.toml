@@ -17,10 +17,18 @@
 line-length = 120
 target-version = "py314"
 
+
+
 # Only sweep the project; never the vendored interpreter under lib/.
 extend-exclude = ["lib", "__pycache__", ".venv"]
 
 [lint]
+# E251 (equals-sign spacing) is a preview rule.  We opt in to it
+# individually rather than turning on preview mode project-wide, which
+# would activate a large batch of other preview rules (E226, E266, ...)
+# that are not part of the project style.
+explicit-preview-rules = true
+
 # Core correctness + the mechanical consistency fixes we agreed on:
 #   E   - pycodestyle errors  (includes W191 tab, W291/293 trailing
 #                         whitespace, W391/W392 blank-line + final-newline)
@@ -34,6 +42,32 @@ extend-exclude = ["lib", "__pycache__", ".venv"]
 # Both match how the project is already written, so the sweep only
 # normalises the outliers.
 #
+# Type-annotation rules (ANN family):
+#   ANN201  - every public function must declare a return type
+#   ANN202  - every private function must declare a return type
+#   ANN204  - every special method (incl. __init__) must declare a
+#             return type.  __init__ returns None, so this becomes
+#             `def __init__(self) -> None:` -- applied like any other
+#             function per project rule "all functions have a return type".
+#   ANN001  - every function parameter must have a type annotation.
+# Parameters that legitimately cannot carry a type or default --
+# self (ANN101), cls (ANN102), *args (ANN002) and **kwargs (ANN003)
+# -- are ignored below.  NOTE: ruff has no "every parameter must have
+# a default" rule, so missing *defaults* are flagged by the separate
+# audit script (scripts/flag_missing_param_defaults.py), not by ruff.
+#
+# Equals-sign spacing (E251, preview rule):
+#   E251  - no spaces around the `=` in an UNANNOTATED parameter default and
+#           in keyword-argument call sites.  e.g. `def f(a=1)` and
+#           `f(x=1)` are correct; `def f(a = 1)` / `f(x = 1)` are not.
+#           This matches the project standard "parameter : type=default".
+#   E252  - the inverse: it WANTS spaces around `=` in ANNOTATED params
+#           (`def f(a: int = 1)`).  We do NOT want that -- the standard is
+#           `a: int=1` with no space -- so E252 is ignored below.
+# NOTE: there is no ruff rule that enforces the no-space form on *annotated*
+#       param defaults directly; E251 covers the unannotated + call-site case
+#       and the annotated case was normalised once by the AST sweep.
+#
 # Deliberately NOT selected:
 #   UP  - pyupgrade (UP032 would rewrite .format() to f-strings, UP039
 #         would drop class parens, etc.)
@@ -44,7 +78,7 @@ extend-exclude = ["lib", "__pycache__", ".venv"]
 #   C4  - comprehensions
 #   S   - bandit (security noise)
 #   TRY / PERF / RUF - extra opinionated families
-select = ["E", "F", "I"]
+select = ["E", "F", "I", "ANN", "E251"]
 
 # Things we accept as intentional style, so ruff stays quiet on them:
 ignore = [
@@ -66,6 +100,22 @@ ignore = [
     # F821  - the five `*_get_data_set` lookups in game_parser.py are
     #         metric methods resolved at runtime, not real undefined names.
     "F821",
+    # ANN101 - `self` does not need a type annotation (project rule).
+    # ANN102 - `cls` does not need a type annotation (project rule).
+    # ANN002 - *args does not need a type annotation (project rule).
+    # ANN003 - **kwargs does not need a type annotation (project rule).
+    # ANN206 - return type not required on __init__.  (Kept selected via
+    #          ANN204 instead: __init__ gets `-> None` like any function.)
+    "ANN101",
+    "ANN102",
+    "ANN002",
+    "ANN003",
+    "ANN206",
+    # E252  - wants spaces around `=` in ANNOTATED param defaults
+    #         (`a: int = 1`).  Project standard is no space (`a: int=1`),
+    #         so this rule is off.  (E251 is selected for the unannotated
+    #         + call-site case.)
+    "E252",
 ]
 
 [lint.per-file-ignores]

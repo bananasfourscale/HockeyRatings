@@ -1,7 +1,6 @@
+from ...Data_Base.shot_rate_tables import get_shot_zone, lookup_shot_quality
 from .team_metric import Team_Metric
-from ...Data_Base.shot_rate_tables import (
-    lookup_shot_quality, get_shot_zone
-)
+
 
 class Shot_Quality(Team_Metric):
 
@@ -36,17 +35,17 @@ class Shot_Quality(Team_Metric):
     high-finishing team, and the two scores separate those cases cleanly.
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__('shot_quality', 'total')
         self.attempt_count = {}
 
 
     def get_attempt_count_dict(self) -> dict:
+
         return self.attempt_count
 
 
     def get_data_set(self, match_data : dict={}) -> dict:
-
         game_stats = match_data['game_stats']
         home_team = game_stats['home_team']
         away_team = game_stats['away_team']
@@ -102,13 +101,9 @@ class Shot_Quality(Team_Metric):
                 self.attempt_count[team] = data_set[team]['attempt_count']
 
 
-    def scale_rating(self) -> None:
-
-        # divide by sample size of total attempts rather than games played
+    def scale_rating(self) -> None: # divide by sample size of total attempts rather than games played
         for team in self.base_rating.keys():
             if self.attempt_count[team] > 0:
-                self.final_rating[team] = (
-                    self.base_rating[team] / self.attempt_count[team]
-                )
+                self.final_rating[team] = ( self.base_rating[team] / self.attempt_count[team] )
             else:
                 self.final_rating[team] = 0

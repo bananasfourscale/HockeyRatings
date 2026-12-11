@@ -5,7 +5,7 @@ class Team_Metric():
         'power_play', 'recent_form', 'strength_of_schedule'
     ]
 
-    def __init__(self, name : str="", comparator : str = ""):
+    def __init__(self, name : str="", comparator : str="") -> None:
         self.base_rating = {}
         self.final_rating = {}
         self.trend_rating = {}
@@ -19,22 +19,27 @@ class Team_Metric():
 
 
     def get_base_rating_dict(self) -> dict:
+
         return self.base_rating
     
 
     def get_final_rating_dict(self) -> dict:
+
         return self.final_rating
     
 
     def get_trend_rating_dict(self) -> dict:
+
         return self.trend_rating
     
 
     def get_games_played_dict(self) -> dict:
+
         return self.games_played
     
 
     def get_comparator(self) -> int:
+
         return self.comparator
     
 
@@ -44,29 +49,29 @@ class Team_Metric():
         self.trend_rating.clear()
     
 
-    def get_relative_ranking_by_date(self, ranking_date : str="",
-        team : str="") -> int:
+    def get_relative_ranking_by_date(self, ranking_date : str="", team : str="") -> int:
 
         # first check that we got some valid date, or just return 0.5
         if ranking_date == "":
+
             return 0.5
         
         # if the team given is not already in the trend dict, then give them
         # an initial value and return that value
         if team not in self.trend_rating[ranking_date].keys():
             self.trend_rating[ranking_date][team] = 0.5
+
             return 0.5
         
         return self.trend_rating[ranking_date][team]
     
 
     def get_data_set(self, match_data : dict={}) -> dict:
+
         return {}
     
 
-    def apply_relative_scaling(self, relative_scalar : float=0.5,
-        metric : dict={}, increase : bool=True) -> float:
-
+    def apply_relative_scaling(self, relative_scalar : float=0.5, metric : dict={}, increase : bool=True) -> float:
         if increase:
             if metric[self.name] > 0:
                 metric[self.name] *= 1 + relative_scalar
@@ -77,6 +82,7 @@ class Team_Metric():
                 metric[self.name] /= 1 + relative_scalar
             else:
                 metric[self.name] *= 1 + relative_scalar
+
         return metric
 
 
@@ -96,13 +102,12 @@ class Team_Metric():
 
     def scale_rating(self) -> None:
         for team in self.base_rating.keys():
-            self.final_rating[team] = (
-                self.base_rating[team] / self.games_played[team]
-            )
+            self.final_rating[team] = ( self.base_rating[team] / self.games_played[team] )
 
     
     def update_trend(self, date : str="") -> None:
         if (date == "") or (date in self.trend_rating.keys()):
+
             return
         self.trend_rating[date] = {}
         for team in self.final_rating.keys():
@@ -117,10 +122,10 @@ class Team_Metric():
             "title_args" : ["Team", self.name + "Base"],
             "data_dict" : self.final_rating,
             "graph_name" : 
-                "Graphs/Teams/{}/{}_base.png".format(self.name.title(),
-                    prefix + self.name),
+                "Graphs/Teams/{}/{}_base.png".format(self.name.title(), prefix + self.name),
             "ascending_order" : False,
         }
+
         return [arg_dict]
     
 
@@ -129,6 +134,7 @@ class Team_Metric():
             "component_score" : self.get_final_rating_dict(),
             "asccending" : False
         }
+
         return [arg_dict]
     
 
@@ -140,10 +146,10 @@ class Team_Metric():
             "title_args" : ["Team", self.name + "Corrected"],
             "data_dict" : self.final_rating,
             "graph_name" : 
-                "Graphs/Teams/{}/{}_corrected.png".format(self.name.title(),
-                    prefix + self.name),
+                "Graphs/Teams/{}/{}_corrected.png".format(self.name.title(), prefix + self.name),
             "ascending_order" : False,
         }
+
         return [arg_dict]
     
 
@@ -155,8 +161,8 @@ class Team_Metric():
             "title_args" : ["Rating Date", self.name + "_Trend"],
             "data_dict" : self.trend_rating,
             "graph_name" : 
-                "Graphs/Teams/{}/{}_trend.png".format(self.name.title(),
-                    prefix + self.name),
+                "Graphs/Teams/{}/{}_trend.png".format(self.name.title(), prefix + self.name),
             "ascending_order" : False,
         }
+
         return [arg_dict]

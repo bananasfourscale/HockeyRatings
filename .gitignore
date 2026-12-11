@@ -10,4 +10,6 @@ pyvenv.cfg
 test.py
 Database_Files/
 Graphs/
-Output_Files
+Output_Files/
+scripts/
+Archives

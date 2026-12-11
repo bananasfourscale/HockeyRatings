@@ -1,10 +1,12 @@
 # import all assisting built in modules
 import warnings
+
 warnings.simplefilter(action='ignore', category=FutureWarning)
-import seaborn as sns
-import pandas as pd
 # import PyQt5.QtCore
 import matplotlib
+import pandas as pd
+import seaborn as sns
+
 matplotlib.use('QtAgg')
 from matplotlib import pyplot as plotter
 
@@ -209,9 +211,9 @@ team_tricode_map = {
 }
 
 
-def plot_data_set(csv_file : str = "", axis : list = [],
-    upper_bound : float = 0.0, lower_bound : float = 0.0, tick_set : list = [],
-    image_file : str = "", ascending : bool=False) -> None:
+def plot_data_set(csv_file : str="", axis : list=[],
+    upper_bound : float=0.0, lower_bound : float=0.0, tick_set : list=[],
+    image_file : str="", ascending : bool=False) -> None:
 
     plot_data = pd.read_csv(csv_file, delimiter='\t', encoding='utf-16')
     plot_data = plot_data.sort_values(axis[1], ascending=ascending)
@@ -221,11 +223,9 @@ def plot_data_set(csv_file : str = "", axis : list = [],
     for team in plot_data.loc[:,"Team"]:
         team_color_sorted_list.append(team_color_hex_codes[team])
     team_palette = sns.color_palette(team_color_sorted_list)
-    plot = sns.barplot(data=plot_data, x=axis[0], y=axis[1],
-        palette=team_palette)
+    plot = sns.barplot(data=plot_data, x=axis[0], y=axis[1], palette=team_palette)
     plot.set(xticks=range(len(team_palette)))
-    plot.set_xticklabels(plot.get_xticklabels(), rotation=90,
-        horizontalalignment='center')
+    plot.set_xticklabels(plot.get_xticklabels(), rotation=90, horizontalalignment='center')
     plotter.tick_params(axis='x', which='major', labelsize=24)
     plotter.tight_layout()
 
@@ -250,9 +250,9 @@ def plot_data_set(csv_file : str = "", axis : list = [],
     plotter.close()
 
 
-def plot_player_ranking(csv_file : str = "", axis : list = [],
-    upper_bound : float = 0.0, lower_bound : float = 0.0, tick_set : list = [],
-    image_file : str = "", ascending: bool=False) -> None:
+def plot_player_ranking(csv_file : str="", axis : list=[],
+    upper_bound : float=0.0, lower_bound : float=0.0, tick_set : list=[],
+    image_file : str="", ascending : bool=False) -> None:
     plot_data = pd.read_csv(csv_file, delimiter='\t', encoding='utf-16')
     plot_data = plot_data.sort_values(axis[1], ascending=ascending)
     # sns.set_theme(font='Times New Roman')
@@ -284,6 +284,7 @@ def plot_player_ranking(csv_file : str = "", axis : list = [],
         if (plot_min == 0) and (plot_max == 0):
             plotter.clf()
             plotter.close()
+
             return
         plotter.xlim(plot_min, plot_max)
     else:
@@ -297,9 +298,9 @@ def plot_player_ranking(csv_file : str = "", axis : list = [],
     plotter.close()
 
 
-def plot_team_trend_set(csv_file : str = "", axis : list = [],
-    upper_bound : float = 0.0, lower_bound : float = 0.0, tick_set : list = [],
-    image_file : str = "") -> None:
+def plot_team_trend_set(csv_file : str="", axis : list=[],
+    upper_bound : float=0.0, lower_bound : float=0.0, tick_set : list=[],
+    image_file : str="") -> None:
     plot_data = pd.read_csv(csv_file, delimiter=',', encoding='utf-16')
     # sns.set_theme(font='Times New Roman')
     team_color_sorted_list = []
@@ -314,8 +315,8 @@ def plot_team_trend_set(csv_file : str = "", axis : list = [],
             team_color_sorted_list.append(team_color_hex_codes[team])
             team_list.append(team)
     team_palette = sns.color_palette(team_color_sorted_list)
-    plot = sns.lineplot(data=plot_data, x=str(axis[0]), y=axis[1],
-        hue="Team", style="Division",palette=team_palette, marker='s')
+    plot = sns.lineplot(data=plot_data, x=str(axis[0]), y=axis[1], hue="Team", style="Division",palette=team_palette,
+        marker='s')
     plot.set(yticks=tick_set)
     plotter.tick_params(axis='x', which='major', labelsize=16)
     plotter.legend(bbox_to_anchor=(1.05, 1), loc='upper left', borderaxespad=0)
@@ -325,9 +326,9 @@ def plot_team_trend_set(csv_file : str = "", axis : list = [],
     plotter.close()
 
 
-def plot_player_trend_set(csv_file : str = "", axis : list = [],
-    upper_bound : float = 0.0, lower_bound : float = 0.0, tick_set : list = [],
-    image_file : str = "", ascending: bool=False)  -> None:
+def plot_player_trend_set(csv_file : str="", axis : list=[],
+    upper_bound : float=0.0, lower_bound : float=0.0, tick_set : list=[],
+    image_file : str="", ascending : bool=False)  -> None:
     plot_data = pd.read_csv(csv_file, delimiter=',', encoding='utf-16')
     plot_data = plot_data.sort_values(axis[1], ascending=ascending)
     # sns.set_theme(font='Times New Roman')
@@ -353,12 +354,13 @@ def plot_player_trend_set(csv_file : str = "", axis : list = [],
         if (plot_min == 0) and (plot_max == 0):
             plotter.clf()
             plotter.close()
+
             return
         plotter.ylim(plot_min, plot_max)
     else:
         plotter.ylim(lower_bound, upper_bound)
-    plot = sns.lineplot(data=plot_data, x=str(axis[0]), y=axis[1],
-        hue="Team", style=axis[2], palette=team_palette, marker='s')
+    plot = sns.lineplot(data=plot_data, x=str(axis[0]), y=axis[1], hue="Team", style=axis[2], palette=team_palette,
+        marker='s')
     plot.set(yticks=tick_set)
     plotter.tick_params(axis='x', which='major', labelsize=16)
     plotter.legend(bbox_to_anchor=(1.05, 1), loc='upper left', borderaxespad=0)
@@ -367,8 +369,8 @@ def plot_player_trend_set(csv_file : str = "", axis : list = [],
     plotter.close()
 
 
-def plot_matches_ranking(csv_file : str = "", axis : list = [],
-    tick_set : list = [], image_file : str = "", odds_list : str="") -> None:
+def plot_matches_ranking(csv_file : str="", axis : list=[], tick_set : list=[], image_file : str="",
+    odds_list : str="") -> None:
 
     plot_data = pd.read_csv(csv_file, delimiter='\t', encoding='utf-16')
     # sns.set_theme(font='Times New Roman')
@@ -405,11 +407,9 @@ def plot_matches_ranking(csv_file : str = "", axis : list = [],
         away_red = 255 - home_red
         away_green = 255 - home_green
         away_blue = 255 - home_blue
-        away_color = "#{:02x}{:02x}{:02x}".format(away_red, away_green, 
-            away_blue)
+        away_color = "#{:02x}{:02x}{:02x}".format(away_red, away_green, away_blue)
         print(
-            "{} color ({}) and {} color ({}), too similar.".format(
-                axis[0], home_color, axis[1], prev_away_color)
+            "{} color ({}) and {} color ({}), too similar.".format( axis[0], home_color, axis[1], prev_away_color)
             + " Chaning {} color to: {}".format(axis[1], away_color)
         )
         print("diff = {}".format(color_diff))
@@ -453,11 +453,11 @@ def plot_matches_ranking(csv_file : str = "", axis : list = [],
 #         top-right    high quality  / high finishing  ("elite at both")
 #         bottom-left  low  quality  / low  finishing  ("genuinely weak")
 #         bottom-right high quality  / low  finishing  ("flood the zone")
-def plot_quadrant_set(x_csv : str = "", y_csv : str = "",
-    x_axis_label : str = "", y_axis_label : str = "", title : str = "",
-    image_file : str = "", use_tricodes : bool = True,
-    x_label_override : dict = {},
-    y_label_override : dict = {}, dot_scale : float = 0.75) -> None:
+def plot_quadrant_set(x_csv : str="", y_csv : str="",
+    x_axis_label : str="", y_axis_label : str="", title : str="",
+    image_file : str="", use_tricodes : bool=True,
+    x_label_override : dict={},
+    y_label_override : dict={}, dot_scale : float=0.75) -> None:
 
     import os
 
@@ -476,6 +476,7 @@ def plot_quadrant_set(x_csv : str = "", y_csv : str = "",
         # nothing to draw, leave the figure clean for the next plot
         plotter.clf()
         plotter.close()
+
         return
 
     # ------------------------------------------------------------------
@@ -531,8 +532,7 @@ def plot_quadrant_set(x_csv : str = "", y_csv : str = "",
         color = team_color_hex_codes.get(team, '#888888')
         txt_color = '#FFFFFF' if _is_dark(color) else '#000000'
 
-        ax.scatter(x_val, y_val, s=base_dot, c=color,
-                   edgecolors='black', linewidth=0.8, zorder=3)
+        ax.scatter(x_val, y_val, s=base_dot, c=color, edgecolors='black', linewidth=0.8, zorder=3)
         ax.text(x_val, y_val, labels[team], ha='center', va='center',
                 zorder=4, fontsize=base_font, color=txt_color,
                 fontweight='bold')
@@ -559,7 +559,7 @@ def plot_quadrant_set(x_csv : str = "", y_csv : str = "",
     plotter.close()
 
 
-def _is_dark(hex_code : str = "#000000") -> bool:
+def _is_dark(hex_code : str="#000000") -> bool:
     """Return True if a hex colour is dark enough that white text is more
     legible than black text on top of it.  Simple Rec.601 luminance check
     (same 0-1 space as the colour-diff logic already in this module)."""

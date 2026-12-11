@@ -1,8 +1,9 @@
 from .player_metric import Player_Metric
 
+
 class PlusMinus(Player_Metric):
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__('plus_minus', 'total')
 
 
@@ -14,4 +15,5 @@ class PlusMinus(Player_Metric):
             plus_minus[player] = {
                 self.name : players[player]['stats']['plus_minus']
             }
+
         return plus_minus

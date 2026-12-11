@@ -1,8 +1,9 @@
 from .player_metric import Player_Metric
 
+
 class Discipline(Player_Metric):
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__('discipline', 'total')
 
 
@@ -10,8 +11,8 @@ class Discipline(Player_Metric):
         discipline = {}
         for player in players.keys():
             discipline[player] = {
-                self.name :
-                (players[player]['stats']['penalty_minutes_drawn'] -
-                    players[player]['stats']['penalty_minutes'])
+                self.name : (
+                    players[player]['stats']['penalty_minutes_drawn'] - players[player]['stats']['penalty_minutes'])
             }
+
         return discipline

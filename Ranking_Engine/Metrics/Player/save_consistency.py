@@ -1,13 +1,13 @@
 from .player_metric import Player_Metric
 
+
 class Save_Consistency(Player_Metric):
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__('save_consistency', 'total')
 
 
     def get_data_set(self, match_data : dict={}) -> dict:
-
         save_consistency = {}
         for goalie in match_data.keys():
             shot_total = (
@@ -30,4 +30,5 @@ class Save_Consistency(Player_Metric):
                 save_consistency[goalie] = {self.name: 1}
             else:
                 save_consistency[goalie] = {self.name: 0}
+
         return save_consistency

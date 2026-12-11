@@ -1,8 +1,9 @@
 from .player_metric import Player_Metric
 
+
 class Save_Percentage(Player_Metric):
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.goalie_even_save = {}
         self.goalie_even_save_percent = {}
         self.goalie_pp_save = {}
@@ -13,6 +14,7 @@ class Save_Percentage(Player_Metric):
 
 
     def get_dict(self) -> dict:
+
         return self.goalie_save_percentage_rating
 
 
@@ -58,39 +60,28 @@ class Save_Percentage(Player_Metric):
                     'pk_save_per' : penalty_kill_sp
                 }
             }
+
         return sp_dict
     
 
-    def apply_relative_scaling(self, relative_scalar : float=0.5,
-        metric : dict={}):
-
+    def apply_relative_scaling(self, relative_scalar : float=0.5, metric : dict={}) -> dict:
         metric[self.name]['even_save_per']['saves'] *= 1 + relative_scalar
         metric[self.name]['pp_save_per']['saves'] *= 1 + relative_scalar
         metric[self.name]['pk_save_per']['saves'] *= 1 + relative_scalar
+
         return metric
 
 
-    def add_match_data(self, goalie_save_percentage_data : dict={},
-        position : str="G") -> None:
-
-
+    def add_match_data(self, goalie_save_percentage_data : dict={}, position : str="G") -> None:
         for goalie in goalie_save_percentage_data.keys():
-            goalie_even = (
-                goalie_save_percentage_data[goalie][self.name][
-                    'even_save_per'])
-            goalie_pp = (
-                goalie_save_percentage_data[goalie][self.name]['pp_save_per'])
-            goalie_sh = (
-                goalie_save_percentage_data[goalie][self.name]['pk_save_per'])
+            goalie_even = ( goalie_save_percentage_data[goalie][self.name][ 'even_save_per'])
+            goalie_pp = ( goalie_save_percentage_data[goalie][self.name]['pp_save_per'])
+            goalie_sh = ( goalie_save_percentage_data[goalie][self.name]['pk_save_per'])
 
             # even strength
             if goalie in self.goalie_even_save.keys():
-                self.goalie_even_save[goalie]['saves'] += (
-                    goalie_even['saves']
-                )
-                self.goalie_even_save[goalie]['shots'] += (
-                    goalie_even['shots']
-                )
+                self.goalie_even_save[goalie]['saves'] += ( goalie_even['saves'] )
+                self.goalie_even_save[goalie]['shots'] += ( goalie_even['shots'] )
                 self.games_played[goalie] += 1
             else:
                 self.goalie_even_save[goalie] = {
@@ -101,12 +92,8 @@ class Save_Percentage(Player_Metric):
 
             # pp strengths
             if goalie in self.goalie_pp_save.keys():
-                self.goalie_pp_save[goalie]['saves'] += (
-                    goalie_pp['saves']
-                )
-                self.goalie_pp_save[goalie]['shots'] += (
-                    goalie_pp['shots']
-                )
+                self.goalie_pp_save[goalie]['saves'] += ( goalie_pp['saves'] )
+                self.goalie_pp_save[goalie]['shots'] += ( goalie_pp['shots'] )
             else:
                 self.goalie_pp_save[goalie] = {
                     'saves' : goalie_pp['saves'],
@@ -115,12 +102,8 @@ class Save_Percentage(Player_Metric):
 
             # sh strenghts
             if goalie in self.goalie_sh_save.keys():
-                self.goalie_sh_save[goalie]['saves'] += (
-                    goalie_sh['saves']
-                )
-                self.goalie_sh_save[goalie]['shots'] += (
-                    goalie_sh['shots']
-                )
+                self.goalie_sh_save[goalie]['saves'] += ( goalie_sh['saves'] )
+                self.goalie_sh_save[goalie]['shots'] += ( goalie_sh['shots'] )
             else:
                 self.goalie_sh_save[goalie] = {
                     'saves' : goalie_sh['saves'],
@@ -185,27 +168,22 @@ class Save_Percentage(Player_Metric):
             power_play_sp_weight = sh_time / total_ice_time
 
             # now the even strength must just be the remainder
-            even_strength_sp_weight = (
-                (total_ice_time - (sh_time + pp_time)) / total_ice_time
-            )
+            even_strength_sp_weight = ((total_ice_time - (sh_time + pp_time)) / total_ice_time)
             self.base_rating["G"][goalie] = (
-                (self.goalie_even_save_percent[goalie] *
-                    even_strength_sp_weight) +
+                (self.goalie_even_save_percent[goalie] * even_strength_sp_weight) +
                 (self.goalie_pp_save_percent[goalie] * power_play_sp_weight) +
                 (self.goalie_sh_save_percent[goalie] * short_handed_sp_weight)
             )
 
             # now update the final rating by scaling by utilization score
-            self.final_rating["G"][goalie] = (
-                self.base_rating["G"][goalie] * goalie_utilization[goalie]
-            )
+            self.final_rating["G"][goalie] = (self.base_rating["G"][goalie] * goalie_utilization[goalie])
 
 
-    def scale_rating(self, external_scalar_metric : dict={}):
+    def scale_rating(self, external_scalar_metric : dict={}) -> None:
         self.calculate_all()
-        self.combine_metrics(external_scalar_metric['game_time'],
-            external_scalar_metric['pp_opertunities'],
-            external_scalar_metric['pk_oppertunities'],
-            external_scalar_metric['utilization'],
-            external_scalar_metric['goalie_teams'])
+        self.combine_metrics(
+            external_scalar_metric['game_time'], external_scalar_metric['pp_opertunities'],
+            external_scalar_metric['pk_oppertunities'], external_scalar_metric['utilization'],
+            external_scalar_metric['goalie_teams']
+        )
         

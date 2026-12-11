@@ -1,8 +1,9 @@
 from .player_metric import Player_Metric
 
+
 class Goals_Against(Player_Metric):
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__('goals_against', 'total')
 
 
@@ -20,11 +21,11 @@ class Goals_Against(Player_Metric):
                 match_data[goalie]['stats']["short_handed_saves"]
             )
             goals_against[goalie] = {self.name : shot_total - save_total}
+
         return goals_against
     
 
-    def apply_relative_scaling(self, relative_scalar : float=0.5,
-        metric : dict={}):
+    def apply_relative_scaling(self, relative_scalar : float=0.5, metric : dict={}) -> dict:
 
         return super().apply_relative_scaling(relative_scalar, metric, False)
     
@@ -34,4 +35,5 @@ class Goals_Against(Player_Metric):
             "component_score" : self.get_final_rating_dict(position),
             "asccending" : False
         }
+
         return [arg_dict]

@@ -174,8 +174,9 @@ defenseman_weights = {
 }
 
 
-def update_team_weights(weight_list : list=[]):
+def update_team_weights(weight_list : list=[]) -> None:
     if sum(weight_list) != 1.0 or len(weight_list) < 5:
+
         return
     team_weights['clutch_weight'] = weight_list[0]
     team_weights['defensive_weight'] = weight_list[1]
@@ -184,8 +185,9 @@ def update_team_weights(weight_list : list=[]):
     team_weights['strength_of_schedule_weight'] = weight_list[4]
 
 
-def update_goalie_weights(weight_list : list=[]):
+def update_goalie_weights(weight_list : list=[]) -> None:
     if sum(weight_list) != 1.0 or len(weight_list) < 5:
+
         return
     goalie_weights['utilization_weight'] = weight_list[0]
     goalie_weights['discipline_weight'] = weight_list[1]
@@ -194,8 +196,9 @@ def update_goalie_weights(weight_list : list=[]):
     goalie_weights['save_consitency_weight'] = weight_list[4]
 
 
-def update_forward_weights(weight_list : list=[]):
+def update_forward_weights(weight_list : list=[]) -> None:
     if sum(weight_list) != 1.0 or len(weight_list) < 9:
+
         return
     forward_weights['utilization_weight'] = weight_list[0]
     forward_weights['hits_weight'] = weight_list[1]
@@ -208,8 +211,9 @@ def update_forward_weights(weight_list : list=[]):
     forward_weights['multipoint_weight'] = weight_list[8]
 
 
-def update_defenseman_weights(weight_list : list=[]):
+def update_defenseman_weights(weight_list : list=[]) -> None:
     if sum(weight_list) != 1.0 or len(weight_list) < 9:
+
         return
     defenseman_weights['utilization_weight'] = weight_list[0]
     defenseman_weights['hits_weight'] = weight_list[1]

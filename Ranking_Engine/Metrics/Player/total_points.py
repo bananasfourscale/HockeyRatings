@@ -1,8 +1,9 @@
 from .player_metric import Player_Metric
 
+
 class Total_Points(Player_Metric):
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__('total_points', 'total')
 
 
@@ -16,4 +17,5 @@ class Total_Points(Player_Metric):
                     (players[player]['stats']['secondary_assist'] * 0.85)
                 )
             }
+
         return total_points

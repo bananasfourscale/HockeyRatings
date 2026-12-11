@@ -1,5 +1,6 @@
 from .team_metric import Team_Metric
 
+
 class Strength_of_Schedule(Team_Metric):
 
     # weights
@@ -17,7 +18,7 @@ class Strength_of_Schedule(Team_Metric):
     HOME_SCORE = 3
     EXTRA_TIME = 4
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__('strength_of_schedule', 'total')
 
 
@@ -59,19 +60,12 @@ class Strength_of_Schedule(Team_Metric):
             game_value[loser] = \
                 self.LOSE_REGULATION_WEIGHT
         elif final_game_state == "OT":
-            game_value[winner] = (
-                self.WIN_OT_WEIGHT
-            )
-            game_value[loser] = (
-                self.LOSE_OT_WEIGHT
-            )
+            game_value[winner] = ( self.WIN_OT_WEIGHT )
+            game_value[loser] = ( self.LOSE_OT_WEIGHT )
         else:
-            game_value[winner] = (
-                self.WIN_SO_WEIGHT
-            )
-            game_value[loser] = (
-                self.LOSE_SO_WEIGHT
-            )
+            game_value[winner] = ( self.WIN_SO_WEIGHT )
+            game_value[loser] = ( self.LOSE_SO_WEIGHT )
+
         return {
             winner : {self.name : game_value[winner]},
             loser : {self.name : game_value[loser]}

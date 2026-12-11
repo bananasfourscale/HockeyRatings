@@ -1,8 +1,9 @@
 from .player_metric import Player_Metric
 
+
 class Hitting(Player_Metric):
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__('hitting', 'total')
 
 
@@ -13,4 +14,5 @@ class Hitting(Player_Metric):
                 self.name : players[player]['stats']['hits'] -
                     (players[player]['stats']['hits_taken'] * 0.25)
             }
+
         return hitting

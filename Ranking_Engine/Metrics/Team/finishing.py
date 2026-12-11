@@ -1,7 +1,6 @@
+from ...Data_Base.shot_rate_tables import get_shot_zone, lookup_scoring_rate
 from .team_metric import Team_Metric
-from ...Data_Base.shot_rate_tables import (
-    lookup_scoring_rate, get_shot_zone
-)
+
 
 class Finishing(Team_Metric):
 
@@ -22,17 +21,17 @@ class Finishing(Team_Metric):
     pp_chances.
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__('finishing', 'total')
         self.sog_count = {}
 
 
     def get_sog_count_dict(self) -> dict:
+
         return self.sog_count
 
 
     def get_data_set(self, match_data : dict={}) -> dict:
-
         game_stats = match_data['game_stats']
         home_team = game_stats['home_team']
         away_team = game_stats['away_team']
@@ -83,13 +82,9 @@ class Finishing(Team_Metric):
                 self.sog_count[team] = data_set[team]['sog_count']
 
 
-    def scale_rating(self) -> None:
-
-        # divide by sample size of SOG rather than games played
+    def scale_rating(self) -> None: # divide by sample size of SOG rather than games played
         for team in self.base_rating.keys():
             if self.sog_count[team] > 0:
-                self.final_rating[team] = (
-                    self.base_rating[team] / self.sog_count[team]
-                )
+                self.final_rating[team] = ( self.base_rating[team] / self.sog_count[team] )
             else:
                 self.final_rating[team] = 0

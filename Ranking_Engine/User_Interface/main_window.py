@@ -1,8 +1,17 @@
 import tkinter as tk
 from tkinter.ttk import Progressbar
-from Ranking_Engine.Configuration.weights import team_weights, goalie_weights, forward_weights, \
-    defenseman_weights, update_team_weights, update_goalie_weights, \
-    update_forward_weights, update_defenseman_weights
+from typing import Callable
+
+from Ranking_Engine.Configuration.weights import (
+    defenseman_weights,
+    forward_weights,
+    goalie_weights,
+    team_weights,
+    update_defenseman_weights,
+    update_forward_weights,
+    update_goalie_weights,
+    update_team_weights,
+)
 
 main_window = tk.Tk()
 
@@ -20,17 +29,20 @@ widget_links = {
 
 
 def get_main_window() -> tk.Tk:
+
     return main_window
 
 
-def get_widget(widget_name : str=''):
+def get_widget(widget_name : str='') -> str:
     try:
+
         return main_window.nametowidget(widget_links[widget_name])
     except KeyError:
+
         return ''
     
 
-def display_error_window(error_text : str='', error_code : int=0):
+def display_error_window(error_text : str='', error_code : int=0) -> None:
     error_window = tk.Tk()
     height=error_window.winfo_screenheight()/4
     width=error_window.winfo_screenwidth()/4
@@ -48,31 +60,31 @@ def display_error_window(error_text : str='', error_code : int=0):
     tk.mainloop()
     
 
-def check_team_weights(weight_list : list=[]):
+def check_team_weights(weight_list : list=[]) -> None:
     if sum(weight_list) != 1.0:
         display_error_window("Weights do not sum to 1.0", sum(weight_list))
     update_team_weights(weight_list)
 
 
-def check_goalie_weights(weight_list : list=[]):
+def check_goalie_weights(weight_list : list=[]) -> None:
     if sum(weight_list) != 1.0:
         display_error_window("Weights do not sum to 1.0", sum(weight_list))
     update_goalie_weights(weight_list)
 
 
-def check_forward_weights(weight_list : list=[]):
+def check_forward_weights(weight_list : list=[]) -> None:
     if sum(weight_list) != 1.0:
         display_error_window("Weights do not sum to 1.0", sum(weight_list))
     update_forward_weights(weight_list)
 
 
-def check_defenseman_weights(weight_list : list=[]):
+def check_defenseman_weights(weight_list : list=[]) -> None:
     if sum(weight_list) != 1.0:
         display_error_window("Weights do not sum to 1.0", sum(weight_list))
     update_defenseman_weights(weight_list)
 
 
-def edit_team_weights_window():
+def edit_team_weights_window() -> None:
     team_weight_window = tk.Tk()
     height=team_weight_window.winfo_screenheight()/4
     width=team_weight_window.winfo_screenwidth()/4
@@ -84,14 +96,10 @@ def edit_team_weights_window():
     )
 
     # clutch weight pack
-    clutch_weight_text = tk.Label(master=team_weights_frame,
-        name="clutch-textbox", text="Clutch Rating", background="black",
-        foreground="white", 
-    )
+    clutch_weight_text = tk.Label(master=team_weights_frame, name="clutch-textbox",
+                                 text="Clutch Rating", background="black", foreground="white")
     clutch_weight_text.pack()
-    clutch_weight_entry = tk.Entry(master=team_weights_frame,
-        name="clutch-entry"
-    )
+    clutch_weight_entry = tk.Entry(master=team_weights_frame, name="clutch-entry" )
     clutch_weight_entry.insert(0, team_weights['clutch_weight'])
     clutch_weight_entry.pack()
 
@@ -101,9 +109,7 @@ def edit_team_weights_window():
         foreground="white", 
     )
     defensive_weight_text.pack()
-    defensive_weight_entry = tk.Entry(master=team_weights_frame,
-        name="defensive-entry"
-    )
+    defensive_weight_entry = tk.Entry(master=team_weights_frame, name="defensive-entry" )
     defensive_weight_entry.insert(0, team_weights['defensive_weight'])
     defensive_weight_entry.pack()
 
@@ -113,9 +119,7 @@ def edit_team_weights_window():
         foreground="white", 
     )
     offensive_weight_text.pack()
-    offensive_weight_entry = tk.Entry(master=team_weights_frame,
-        name="offensive-entry"
-    )
+    offensive_weight_entry = tk.Entry(master=team_weights_frame, name="offensive-entry" )
     offensive_weight_entry.insert(0, team_weights['offensive_weight'])
     offensive_weight_entry.pack()
 
@@ -125,9 +129,7 @@ def edit_team_weights_window():
         foreground="white", 
     )
     recent_form_weight_text.pack()
-    recent_form_weight_entry = tk.Entry(master=team_weights_frame,
-        name="recent-form-entry"
-    )
+    recent_form_weight_entry = tk.Entry(master=team_weights_frame, name="recent-form-entry" )
     recent_form_weight_entry.insert(0, team_weights['recent_form_weight'])
     recent_form_weight_entry.pack()
 
@@ -137,9 +139,7 @@ def edit_team_weights_window():
         background="black", foreground="white"
     )
     sos_weight_text.pack()
-    sos_weight_entry = tk.Entry(master=team_weights_frame,
-        name="sos-entry"
-    )
+    sos_weight_entry = tk.Entry(master=team_weights_frame, name="sos-entry" )
     sos_weight_entry.insert(0, team_weights['strength_of_schedule_weight'])
     sos_weight_entry.pack()
 
@@ -163,7 +163,7 @@ def edit_team_weights_window():
     team_weight_window.update()
 
 
-def edit_goalie_weights_window():
+def edit_goalie_weights_window() -> None:
     goalie_weight_window = tk.Tk()
     height=goalie_weight_window.winfo_screenheight()/4
     width=goalie_weight_window.winfo_screenwidth()/4
@@ -181,9 +181,7 @@ def edit_goalie_weights_window():
         background="black", foreground="white", 
     )
     utilization_weight_text.pack()
-    utilization_weight_entry = tk.Entry(master=goalie_weights_frame,
-        name="utilization-entry"
-    )
+    utilization_weight_entry = tk.Entry(master=goalie_weights_frame, name="utilization-entry" )
     utilization_weight_entry.insert(0, goalie_weights['utilization_weight'])
     utilization_weight_entry.pack()
 
@@ -193,9 +191,7 @@ def edit_goalie_weights_window():
         foreground="white", 
     )
     discipline_weight_text.pack()
-    discipline_weight_entry = tk.Entry(master=goalie_weights_frame,
-        name="discipline-entry"
-    )
+    discipline_weight_entry = tk.Entry(master=goalie_weights_frame, name="discipline-entry" )
     discipline_weight_entry.insert(0, goalie_weights['discipline_weight'])
     discipline_weight_entry.pack()
 
@@ -205,11 +201,8 @@ def edit_goalie_weights_window():
         foreground="white", 
     )
     save_percentage_weight_text.pack()
-    save_percentage_weight_entry = tk.Entry(master=goalie_weights_frame,
-        name="save-percentage-entry"
-    )
-    save_percentage_weight_entry.insert(0,
-        goalie_weights['save_percentage_weight'])
+    save_percentage_weight_entry = tk.Entry(master=goalie_weights_frame, name="save-percentage-entry" )
+    save_percentage_weight_entry.insert(0, goalie_weights['save_percentage_weight'])
     save_percentage_weight_entry.pack()
 
     # goals against pack
@@ -218,9 +211,7 @@ def edit_goalie_weights_window():
         background="black", foreground="white", 
     )
     goals_against_weight_text.pack()
-    goals_against_weight_entry = tk.Entry(master=goalie_weights_frame,
-        name="goals-against-entry"
-    )
+    goals_against_weight_entry = tk.Entry(master=goalie_weights_frame, name="goals-against-entry" )
     goals_against_weight_entry.insert(0, goalie_weights['goals_against_weight'])
     goals_against_weight_entry.pack()
 
@@ -230,11 +221,8 @@ def edit_goalie_weights_window():
         background="black", foreground="white"
     )
     save_consitency_weight_text.pack()
-    save_consitency_weight_entry = tk.Entry(master=goalie_weights_frame,
-        name="save-consitency-entry"
-    )
-    save_consitency_weight_entry.insert(0,
-        goalie_weights['save_consitency_weight'])
+    save_consitency_weight_entry = tk.Entry(master=goalie_weights_frame, name="save-consitency-entry" )
+    save_consitency_weight_entry.insert(0, goalie_weights['save_consitency_weight'])
     save_consitency_weight_entry.pack()
 
     # submit button
@@ -257,7 +245,7 @@ def edit_goalie_weights_window():
     goalie_weight_window.update()
 
 
-def edit_forward_weights_window():
+def edit_forward_weights_window() -> None:
     forward_weight_window = tk.Tk()
     height=forward_weight_window.winfo_screenheight()/2
     width=forward_weight_window.winfo_screenwidth()/4
@@ -275,21 +263,15 @@ def edit_forward_weights_window():
         background="black", foreground="white", 
     )
     utilization_weight_text.pack()
-    utilization_weight_entry = tk.Entry(master=forward_weights_frame,
-        name="utilization-entry"
-    )
+    utilization_weight_entry = tk.Entry(master=forward_weights_frame, name="utilization-entry" )
     utilization_weight_entry.insert(0, forward_weights['utilization_weight'])
     utilization_weight_entry.pack()
 
     # hits weight pack
-    hits_weight_text = tk.Label(master=forward_weights_frame,
-        name="hits-textbox", text="Hits Rating",
-        background="black", foreground="white", 
-    )
+    hits_weight_text = tk.Label(master=forward_weights_frame, name="hits-textbox",
+                                  text="Hits Rating", background="black", foreground="white")
     hits_weight_text.pack()
-    hits_weight_entry = tk.Entry(master=forward_weights_frame,
-        name="hits-entry"
-    )
+    hits_weight_entry = tk.Entry(master=forward_weights_frame, name="hits-entry" )
     hits_weight_entry.insert(0, forward_weights['hits_weight'])
     hits_weight_entry.pack()
 
@@ -299,9 +281,7 @@ def edit_forward_weights_window():
         foreground="white", 
     )
     discipline_weight_text.pack()
-    discipline_weight_entry = tk.Entry(master=forward_weights_frame,
-        name="discipline-entry"
-    )
+    discipline_weight_entry = tk.Entry(master=forward_weights_frame, name="discipline-entry" )
     discipline_weight_entry.insert(0, forward_weights['discipline_weight'])
     discipline_weight_entry.pack()
 
@@ -311,11 +291,8 @@ def edit_forward_weights_window():
         background="black", foreground="white", 
     )
     shot_blocking_weight_text.pack()
-    shot_blocking_weight_entry = tk.Entry(master=forward_weights_frame,
-        name="shot-blocking-entry"
-    )
-    shot_blocking_weight_entry.insert(0,
-        forward_weights['shot_blocking_weight'])
+    shot_blocking_weight_entry = tk.Entry(master=forward_weights_frame, name="shot-blocking-entry" )
+    shot_blocking_weight_entry.insert(0, forward_weights['shot_blocking_weight'])
     shot_blocking_weight_entry.pack()
 
     # plus minus pack
@@ -324,36 +301,24 @@ def edit_forward_weights_window():
         background="black", foreground="white", 
     )
     plus_minus_weight_text.pack()
-    plus_minus_weight_entry = tk.Entry(master=forward_weights_frame,
-        name="plus-minus-entry"
-    )
+    plus_minus_weight_entry = tk.Entry(master=forward_weights_frame, name="plus-minus-entry" )
     plus_minus_weight_entry.insert(0, forward_weights['plus_minus_weight'])
     plus_minus_weight_entry.pack()
 
     # points weight pack
-    points_weight_text = tk.Label(master=forward_weights_frame,
-        name="points-textbox", text="Points Rating",
-        background="black", foreground="white"
-    )
+    points_weight_text = tk.Label(master=forward_weights_frame, name="points-textbox", text="Points Rating",
+        background="black", foreground="white" )
     points_weight_text.pack()
-    points_weight_entry = tk.Entry(master=forward_weights_frame,
-        name="points-entry"
-    )
-    points_weight_entry.insert(0,
-        forward_weights['points_weight'])
+    points_weight_entry = tk.Entry(master=forward_weights_frame, name="points-entry" )
+    points_weight_entry.insert(0, forward_weights['points_weight'])
     points_weight_entry.pack()
 
     # takeaways weight pack
-    takeaways_weight_text = tk.Label(master=forward_weights_frame,
-        name="takeaways-textbox", text="Takeaways",
-        background="black", foreground="white"
-    )
+    takeaways_weight_text = tk.Label(master=forward_weights_frame, name="takeaways-textbox", text="Takeaways",
+        background="black", foreground="white" )
     takeaways_weight_text.pack()
-    takeaways_weight_entry = tk.Entry(master=forward_weights_frame,
-        name="takeaways-entry"
-    )
-    takeaways_weight_entry.insert(0,
-        forward_weights['takeaways_weight'])
+    takeaways_weight_entry = tk.Entry(master=forward_weights_frame, name="takeaways-entry" )
+    takeaways_weight_entry.insert(0, forward_weights['takeaways_weight'])
     takeaways_weight_entry.pack()
 
     # contribution weight pack
@@ -362,11 +327,8 @@ def edit_forward_weights_window():
         background="black", foreground="white"
     )
     contribution_weight_text.pack()
-    contribution_weight_entry = tk.Entry(master=forward_weights_frame,
-        name="contribution-entry"
-    )
-    contribution_weight_entry.insert(0,
-        forward_weights['contribution_weight'])
+    contribution_weight_entry = tk.Entry(master=forward_weights_frame, name="contribution-entry" )
+    contribution_weight_entry.insert(0, forward_weights['contribution_weight'])
     contribution_weight_entry.pack()
 
     # multipoint weight pack
@@ -375,11 +337,8 @@ def edit_forward_weights_window():
         background="black", foreground="white"
     )
     multipoint_weight_text.pack()
-    multipoint_weight_entry = tk.Entry(master=forward_weights_frame,
-        name="multipoint-entry"
-    )
-    multipoint_weight_entry.insert(0,
-        forward_weights['multipoint_weight'])
+    multipoint_weight_entry = tk.Entry(master=forward_weights_frame, name="multipoint-entry" )
+    multipoint_weight_entry.insert(0, forward_weights['multipoint_weight'])
     multipoint_weight_entry.pack()
 
     # submit button
@@ -406,7 +365,7 @@ def edit_forward_weights_window():
     forward_weight_window.update()
 
 
-def edit_defenseman_weights_window():
+def edit_defenseman_weights_window() -> None:
     defenseman_weight_window = tk.Tk()
     height=defenseman_weight_window.winfo_screenheight()/2
     width=defenseman_weight_window.winfo_screenwidth()/4
@@ -424,21 +383,15 @@ def edit_defenseman_weights_window():
         background="black", foreground="white", 
     )
     utilization_weight_text.pack()
-    utilization_weight_entry = tk.Entry(master=defenseman_weights_frame,
-        name="utilization-entry"
-    )
+    utilization_weight_entry = tk.Entry(master=defenseman_weights_frame, name="utilization-entry" )
     utilization_weight_entry.insert(0, defenseman_weights['utilization_weight'])
     utilization_weight_entry.pack()
 
     # hits weight pack
-    hits_weight_text = tk.Label(master=defenseman_weights_frame,
-        name="hits-textbox", text="Hits Rating",
-        background="black", foreground="white", 
-    )
+    hits_weight_text = tk.Label(master=defenseman_weights_frame, name="hits-textbox",
+                                  text="Hits Rating", background="black", foreground="white")
     hits_weight_text.pack()
-    hits_weight_entry = tk.Entry(master=defenseman_weights_frame,
-        name="hits-entry"
-    )
+    hits_weight_entry = tk.Entry(master=defenseman_weights_frame, name="hits-entry" )
     hits_weight_entry.insert(0, defenseman_weights['hits_weight'])
     hits_weight_entry.pack()
 
@@ -448,9 +401,7 @@ def edit_defenseman_weights_window():
         foreground="white", 
     )
     discipline_weight_text.pack()
-    discipline_weight_entry = tk.Entry(master=defenseman_weights_frame,
-        name="discipline-entry"
-    )
+    discipline_weight_entry = tk.Entry(master=defenseman_weights_frame, name="discipline-entry" )
     discipline_weight_entry.insert(0, defenseman_weights['discipline_weight'])
     discipline_weight_entry.pack()
 
@@ -460,11 +411,8 @@ def edit_defenseman_weights_window():
         background="black", foreground="white", 
     )
     shot_blocking_weight_text.pack()
-    shot_blocking_weight_entry = tk.Entry(master=defenseman_weights_frame,
-        name="shot-blocking-entry"
-    )
-    shot_blocking_weight_entry.insert(0,
-        defenseman_weights['shot_blocking_weight'])
+    shot_blocking_weight_entry = tk.Entry(master=defenseman_weights_frame, name="shot-blocking-entry" )
+    shot_blocking_weight_entry.insert(0, defenseman_weights['shot_blocking_weight'])
     shot_blocking_weight_entry.pack()
 
     # plus minus pack
@@ -473,9 +421,7 @@ def edit_defenseman_weights_window():
         background="black", foreground="white", 
     )
     plus_minus_weight_text.pack()
-    plus_minus_weight_entry = tk.Entry(master=defenseman_weights_frame,
-        name="plus-minus-entry"
-    )
+    plus_minus_weight_entry = tk.Entry(master=defenseman_weights_frame, name="plus-minus-entry" )
     plus_minus_weight_entry.insert(0, defenseman_weights['plus_minus_weight'])
     plus_minus_weight_entry.pack()
 
@@ -485,11 +431,8 @@ def edit_defenseman_weights_window():
         background="black", foreground="white"
     )
     points_weight_text.pack()
-    points_weight_entry = tk.Entry(master=defenseman_weights_frame,
-        name="points-entry"
-    )
-    points_weight_entry.insert(0,
-        defenseman_weights['points_weight'])
+    points_weight_entry = tk.Entry(master=defenseman_weights_frame, name="points-entry" )
+    points_weight_entry.insert(0, defenseman_weights['points_weight'])
     points_weight_entry.pack()
 
     # takeaways weight pack
@@ -498,11 +441,8 @@ def edit_defenseman_weights_window():
         background="black", foreground="white"
     )
     takeaways_weight_text.pack()
-    takeaways_weight_entry = tk.Entry(master=defenseman_weights_frame,
-        name="takeaways-entry"
-    )
-    takeaways_weight_entry.insert(0,
-        defenseman_weights['takeaways_weight'])
+    takeaways_weight_entry = tk.Entry(master=defenseman_weights_frame, name="takeaways-entry" )
+    takeaways_weight_entry.insert(0, defenseman_weights['takeaways_weight'])
     takeaways_weight_entry.pack()
 
     # contribution weight pack
@@ -511,11 +451,8 @@ def edit_defenseman_weights_window():
         background="black", foreground="white"
     )
     contribution_weight_text.pack()
-    contribution_weight_entry = tk.Entry(master=defenseman_weights_frame,
-        name="contribution-entry"
-    )
-    contribution_weight_entry.insert(0,
-        defenseman_weights['contribution_weight'])
+    contribution_weight_entry = tk.Entry(master=defenseman_weights_frame, name="contribution-entry" )
+    contribution_weight_entry.insert(0, defenseman_weights['contribution_weight'])
     contribution_weight_entry.pack()
 
     # multipoint weight pack
@@ -524,11 +461,8 @@ def edit_defenseman_weights_window():
         background="black", foreground="white"
     )
     multipoint_weight_text.pack()
-    multipoint_weight_entry = tk.Entry(master=defenseman_weights_frame,
-        name="multipoint-entry"
-    )
-    multipoint_weight_entry.insert(0,
-        defenseman_weights['multipoint_weight'])
+    multipoint_weight_entry = tk.Entry(master=defenseman_weights_frame, name="multipoint-entry" )
+    multipoint_weight_entry.insert(0, defenseman_weights['multipoint_weight'])
     multipoint_weight_entry.pack()
 
     # submit button
@@ -555,7 +489,8 @@ def edit_defenseman_weights_window():
     defenseman_weight_window.update()
 
 
-def construct_main_menu(get_match_data_command, run_ranking_engine_command):
+def construct_main_menu(get_match_data_command : Callable[[], None]=None, run_ranking_engine_command : Callable[[],
+    None]=None) -> None:
 
     # Add the main frame with staring info
     main_menu_frame = tk.Frame(master=main_window, name="main-frame1",
@@ -576,8 +511,7 @@ def construct_main_menu(get_match_data_command, run_ranking_engine_command):
         foreground="dark slate gray", 
     )
     eye_test_text.pack()
-    eye_test_file_entry = tk.Entry(master=main_menu_frame,
-        name="eye-test-file-entry")
+    eye_test_file_entry = tk.Entry(master=main_menu_frame, name="eye-test-file-entry")
     eye_test_file_entry.insert(0, "player_eye_test.csv")
     eye_test_file_entry.pack()
 
@@ -636,18 +570,15 @@ def construct_main_menu(get_match_data_command, run_ranking_engine_command):
     weight_button_frame.update()
 
 
-def add_progress_frame():
-
-    # construct main frame to hold progress elements
+def add_progress_frame() -> None: # construct main frame to hold progress elements
     progress_frame = tk.Frame(master=main_window, name="progress-frame",
         background="navajo white", width=main_window.winfo_screenwidth(),
         height=main_window.winfo_screenheight()/2
     )
 
     # text field to diplay text progess messages
-    progress_text = tk.Label(master=progress_frame, name="progress-textbox",
-        text="", background="navajo white", foreground="dark slate gray", 
-    )
+    progress_text = tk.Label(master=progress_frame, name="progress-textbox", text="", background="navajo white",
+        foreground="dark slate gray", )
     progress_text.pack()
 
     # progress bar for visual updates
@@ -659,31 +590,20 @@ def add_progress_frame():
     progress_frame.update()
 
 
-def close_progress_frame(): 
+def close_progress_frame() -> None:
     main_window.nametowidget(widget_links['progress-bar']).pack_forget()
     main_window.nametowidget(widget_links['progress-bar']).destroy()
     main_window.nametowidget(widget_links["progress-textbox"]).pack_forget()
     main_window.nametowidget(widget_links["progress-textbox"]).destroy()
 
 
-def update_progress_bar(value):
+def update_progress_bar(value : float=0.0) -> None:
     progress_bar = main_window.nametowidget(widget_links['progress-bar'])
     progress_bar['value'] = value
     progress_bar.update()
 
 
-def update_progress_text(display_text):
+def update_progress_text(display_text : str="") -> None:
     progress_text = main_window.nametowidget(widget_links['progress-textbox'])
     progress_text['text'] = display_text
     progress_text.update()
-
-
-if __name__ == "__main__":
-
-    main_window = tk.Tk()
-    height=main_window.winfo_screenheight()/2
-    width=main_window.winfo_screenwidth()/2
-    main_window.geometry('{}x{}'.format(int(width), int(height)))
-    construct_main_menu(main_window)
-    print(main_window.winfo_children())
-    tk.mainloop()

@@ -1,8 +1,9 @@
 from .player_metric import Player_Metric
 
+
 class Turnovers(Player_Metric):
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__('turnovers', 'total')
 
 
@@ -10,9 +11,7 @@ class Turnovers(Player_Metric):
         turnovers = {}
         for player in players.keys():
             turnovers[player] = {
-                self.name : (
-                    players[player]['stats']['takeaways'] -
-                    players[player]['stats']['giveaways']
-                )
+                self.name : ( players[player]['stats']['takeaways'] - players[player]['stats']['giveaways'] )
             }
+
         return turnovers
