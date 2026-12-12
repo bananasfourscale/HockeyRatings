@@ -8,8 +8,8 @@ share
 personal_notes
 pyvenv.cfg
 test.py
-Database_Files/
-Graphs/
-Output_Files/
+Database_Files/**
+Graphs/**
+Output_Files/**
 scripts/
-Archives
+Archives/**

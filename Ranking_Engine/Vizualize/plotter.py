@@ -1,5 +1,6 @@
 # import all assisting built in modules
 import warnings
+import os
 
 warnings.simplefilter(action='ignore', category=FutureWarning)
 # import PyQt5.QtCore
@@ -211,13 +212,11 @@ team_tricode_map = {
 }
 
 
-def plot_data_set(csv_file : str="", axis : list=[],
-    upper_bound : float=0.0, lower_bound : float=0.0, tick_set : list=[],
-    image_file : str="", ascending : bool=False) -> None:
+def plot_data_set(csv_file : str="", axis : list=[], upper_bound : float=0.0, lower_bound : float=0.0,
+    tick_set : list=[], image_file : str="", ascending : bool=False) -> None:
 
     plot_data = pd.read_csv(csv_file, delimiter='\t', encoding='utf-16')
     plot_data = plot_data.sort_values(axis[1], ascending=ascending)
-    # sns.set_theme(font='Times New Roman')
     plotter.figure(figsize=(25, 10), dpi=100)
     team_color_sorted_list = []
     for team in plot_data.loc[:,"Team"]:
@@ -231,10 +230,8 @@ def plot_data_set(csv_file : str="", axis : list=[],
 
     # determine the bounds either based on the input, or based on the data set
     if (upper_bound == 0.0) and (lower_bound == 0.0):
-        plot_min = \
-            plot_data.min().loc[axis[1]] - (plot_data.min().loc[axis[1]] * 0.10)
-        plot_max = \
-            plot_data.max().loc[axis[1]] + (plot_data.min().loc[axis[1]] * 0.10)
+        plot_min = plot_data.min().loc[axis[1]] - (plot_data.min().loc[axis[1]] * 0.10)
+        plot_max = plot_data.max().loc[axis[1]] + (plot_data.min().loc[axis[1]] * 0.10)
         plotter.ylim(plot_min, plot_max)
     else:
         plotter.ylim(lower_bound, upper_bound)
@@ -250,12 +247,11 @@ def plot_data_set(csv_file : str="", axis : list=[],
     plotter.close()
 
 
-def plot_player_ranking(csv_file : str="", axis : list=[],
-    upper_bound : float=0.0, lower_bound : float=0.0, tick_set : list=[],
-    image_file : str="", ascending : bool=False) -> None:
+def plot_player_ranking(csv_file : str="", axis : list=[], upper_bound : float=0.0, lower_bound : float=0.0,
+    tick_set : list=[], image_file : str="", ascending : bool=False) -> None:
+
     plot_data = pd.read_csv(csv_file, delimiter='\t', encoding='utf-16')
     plot_data = plot_data.sort_values(axis[1], ascending=ascending)
-    # sns.set_theme(font='Times New Roman')
 
     # determine the number of players to scale the graph accordingly
     num_players = plot_data.count().loc["Team"]
@@ -275,10 +271,8 @@ def plot_player_ranking(csv_file : str="", axis : list=[],
 
     # determine the bounds either based on the input, or based on the data set
     if (upper_bound == 0.0) and (lower_bound == 0.0):
-        plot_min = \
-            plot_data.min().loc[axis[1]] - (plot_data.min().loc[axis[1]] * 0.10)
-        plot_max = \
-            plot_data.max().loc[axis[1]] + (plot_data.min().loc[axis[1]] * 0.10)
+        plot_min = plot_data.min().loc[axis[1]] - (plot_data.min().loc[axis[1]] * 0.10)
+        plot_max = plot_data.max().loc[axis[1]] + (plot_data.min().loc[axis[1]] * 0.10)
         
         # if the data is empty then just clear the figure and return
         if (plot_min == 0) and (plot_max == 0):
@@ -286,6 +280,7 @@ def plot_player_ranking(csv_file : str="", axis : list=[],
             plotter.close()
 
             return
+
         plotter.xlim(plot_min, plot_max)
     else:
         plotter.xlim(lower_bound, upper_bound)
@@ -298,11 +293,10 @@ def plot_player_ranking(csv_file : str="", axis : list=[],
     plotter.close()
 
 
-def plot_team_trend_set(csv_file : str="", axis : list=[],
-    upper_bound : float=0.0, lower_bound : float=0.0, tick_set : list=[],
-    image_file : str="") -> None:
+def plot_team_trend_set(csv_file : str="", axis : list=[], upper_bound : float=0.0, lower_bound : float=0.0,
+    tick_set : list=[], image_file : str="") -> None:
+
     plot_data = pd.read_csv(csv_file, delimiter=',', encoding='utf-16')
-    # sns.set_theme(font='Times New Roman')
     team_color_sorted_list = []
     season_list = []
     team_list = []
@@ -326,12 +320,11 @@ def plot_team_trend_set(csv_file : str="", axis : list=[],
     plotter.close()
 
 
-def plot_player_trend_set(csv_file : str="", axis : list=[],
-    upper_bound : float=0.0, lower_bound : float=0.0, tick_set : list=[],
-    image_file : str="", ascending : bool=False)  -> None:
+def plot_player_trend_set(csv_file : str="", axis : list=[], upper_bound : float=0.0, lower_bound : float=0.0,
+    tick_set : list=[], image_file : str="", ascending : bool=False) -> None:
+
     plot_data = pd.read_csv(csv_file, delimiter=',', encoding='utf-16')
     plot_data = plot_data.sort_values(axis[1], ascending=ascending)
-    # sns.set_theme(font='Times New Roman')
     team_color_sorted_list = []
     season_list = []
     team_list = []
@@ -345,10 +338,8 @@ def plot_player_trend_set(csv_file : str="", axis : list=[],
             team_list.append(team)
     team_palette = sns.color_palette(team_color_sorted_list)
     if (upper_bound == 0.0) and (lower_bound == 0.0):
-        plot_min = \
-            plot_data.min().loc[axis[1]] - (plot_data.min().loc[axis[1]] * 0.10)
-        plot_max = \
-            plot_data.max().loc[axis[1]] + (plot_data.min().loc[axis[1]] * 0.10)
+        plot_min = plot_data.min().loc[axis[1]] - (plot_data.min().loc[axis[1]] * 0.10)
+        plot_max = plot_data.max().loc[axis[1]] + (plot_data.min().loc[axis[1]] * 0.10)
         
         # if the data is empty then just clear the figure and return
         if (plot_min == 0) and (plot_max == 0):
@@ -356,6 +347,7 @@ def plot_player_trend_set(csv_file : str="", axis : list=[],
             plotter.close()
 
             return
+
         plotter.ylim(plot_min, plot_max)
     else:
         plotter.ylim(lower_bound, upper_bound)
@@ -373,7 +365,6 @@ def plot_matches_ranking(csv_file : str="", axis : list=[], tick_set : list=[], 
     odds_list : str="") -> None:
 
     plot_data = pd.read_csv(csv_file, delimiter='\t', encoding='utf-16')
-    # sns.set_theme(font='Times New Roman')
 
     # determine the number of games to scale the graph accordingly
     num_games = plot_data.count().loc["Rating"]
@@ -409,17 +400,15 @@ def plot_matches_ranking(csv_file : str="", axis : list=[], tick_set : list=[], 
         away_blue = 255 - home_blue
         away_color = "#{:02x}{:02x}{:02x}".format(away_red, away_green, away_blue)
         print(
-            "{} color ({}) and {} color ({}), too similar.".format( axis[0], home_color, axis[1], prev_away_color)
-            + " Chaning {} color to: {}".format(axis[1], away_color)
+            "{} color ({}) and {} color ({}), too similar.".format( axis[0], home_color, axis[1], prev_away_color) +
+            " Chaning {} color to: {}".format(axis[1], away_color)
         )
         print("diff = {}".format(color_diff))
 
 
     # make match plots stacked horizontal bar plots
-    plot_data.set_index('Rating').plot(kind='barh', stacked=True,
-        color=[home_color, away_color],
-        figsize=(20, num_games/2), title=chart_title, xticks=tick_set,
-        xlim=(-0.1, 1.1))
+    plot_data.set_index('Rating').plot(kind='barh', stacked=True, color=[home_color, away_color],
+        figsize=(20, num_games/2), title=chart_title, xticks=tick_set, xlim=(-0.1, 1.1))
 
     plotter.tick_params(axis='y', which='major', labelsize=10)
     plotter.tick_params(axis='x', which='major', labelsize=10)
@@ -428,6 +417,20 @@ def plot_matches_ranking(csv_file : str="", axis : list=[], tick_set : list=[], 
     plotter.savefig(image_file, bbox_inches='tight')
     plotter.clf()
     plotter.close()
+
+
+def _is_dark(hex_code : str="#000000") -> bool:
+    """Return True if a hex colour is dark enough that white text is more
+    legible than black text on top of it.  Simple Rec.601 luminance check
+    (same 0-1 space as the colour-diff logic already in this module)."""
+    hex_code = hex_code.lstrip('#')
+    r = int(hex_code[0:2], 16) / 255.0
+    g = int(hex_code[2:4], 16) / 255.0
+    b = int(hex_code[4:6], 16) / 255.0
+
+    # below ~0.45 treat as dark
+    return (0.299 * r + 0.587 * g + 0.114 * b) < 0.45
+
 
 # ---------------------------------------------------------------------------
 # plot_quadrant_set
@@ -453,13 +456,9 @@ def plot_matches_ranking(csv_file : str="", axis : list=[], tick_set : list=[], 
 #         top-right    high quality  / high finishing  ("elite at both")
 #         bottom-left  low  quality  / low  finishing  ("genuinely weak")
 #         bottom-right high quality  / low  finishing  ("flood the zone")
-def plot_quadrant_set(x_csv : str="", y_csv : str="",
-    x_axis_label : str="", y_axis_label : str="", title : str="",
-    image_file : str="", use_tricodes : bool=True,
-    x_label_override : dict={},
-    y_label_override : dict={}, dot_scale : float=0.75) -> None:
-
-    import os
+def plot_quadrant_set(x_csv : str="", y_csv : str="", x_axis_label : str="", y_axis_label : str="", title : str="",
+    image_file : str="", use_tricodes : bool=True, x_label_override : dict={}, y_label_override : dict={},
+    dot_scale : float=0.75) -> None:
 
     # ------------------------------------------------------------------
     # 1. Load the two per-team metric columns and join on team name.
@@ -531,7 +530,6 @@ def plot_quadrant_set(x_csv : str="", y_csv : str="",
         y_val = float(row['y'])
         color = team_color_hex_codes.get(team, '#888888')
         txt_color = '#FFFFFF' if _is_dark(color) else '#000000'
-
         ax.scatter(x_val, y_val, s=base_dot, c=color, edgecolors='black', linewidth=0.8, zorder=3)
         ax.text(x_val, y_val, labels[team], ha='center', va='center',
                 zorder=4, fontsize=base_font, color=txt_color,
@@ -557,15 +555,3 @@ def plot_quadrant_set(x_csv : str="", y_csv : str="",
     plotter.savefig(image_file, bbox_inches='tight')
     plotter.clf()
     plotter.close()
-
-
-def _is_dark(hex_code : str="#000000") -> bool:
-    """Return True if a hex colour is dark enough that white text is more
-    legible than black text on top of it.  Simple Rec.601 luminance check
-    (same 0-1 space as the colour-diff logic already in this module)."""
-    hex_code = hex_code.lstrip('#')
-    r = int(hex_code[0:2], 16) / 255.0
-    g = int(hex_code[2:4], 16) / 255.0
-    b = int(hex_code[4:6], 16) / 255.0
-    # below ~0.45 treat as dark
-    return (0.299 * r + 0.587 * g + 0.114 * b) < 0.45

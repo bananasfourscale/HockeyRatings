@@ -554,22 +554,20 @@ def plot_trend_team_metrics(game_types : str="R", plotting_queue : Queue=None) -
             )))
 
     # absolute ranking
-    update_trend_file(
-        "Output_Files/Team_Files/Trend_Files/{}AbsoluteRankings.csv".format( prefix ),
-        ranking_absolutes, "Absolute Ranking")
+    update_trend_file("Output_Files/Team_Files/Trend_Files/{}absolute_rankings.csv".format(prefix), ranking_absolutes,
+        "Absolute Ranking")
     plotting_queue.put((plot_team_trend_set,
-        ("Output_Files/Team_Files/Trend_Files/{}AbsoluteRankings.csv".format( prefix ),
+        ("Output_Files/Team_Files/Trend_Files/{}absolute_rankings.csv".format(prefix),
         ["Rating Date", "Absolute Ranking"], 0, 33, range(1, 33, 1),
-        "Graphs/Teams/Final_Rating_Score/{}absolute_ranking_trend.png".format(
-            prefix
+        "Graphs/Teams/Final_Rating_Score/{}absolute_ranking_trend.png".format(prefix
         ))))
 
     # average ranking
     update_trend_file(
-        "Output_Files/Team_Files/Trend_Files/{}AverageRankings.csv".format( prefix ),
+        "Output_Files/Team_Files/Trend_Files/{}average_rankings.csv".format( prefix ),
         ranking_averages, "Average Ranking")
     plotting_queue.put((plot_team_trend_set,
-        ("Output_Files/Team_Files/Trend_Files/{}AverageRankings.csv".format( prefix ),
+        ("Output_Files/Team_Files/Trend_Files/{}average_rankings.csv".format( prefix ),
         ["Rating Date", "Average Ranking"], 0, 33, range(1, 33, 1),
         "Graphs/Teams/Final_Rating_Score/{}average_ranking_trend.png".format(
             prefix
@@ -577,13 +575,12 @@ def plot_trend_team_metrics(game_types : str="R", plotting_queue : Queue=None) -
 
     # final rating
     update_trend_file(
-        "Output_Files/Team_Files/Trend_Files/{}RatingScore.csv".format( prefix ),
+        "Output_Files/Team_Files/Trend_Files/{}rating_score.csv".format( prefix ),
         total_rating_trend, "Rating Score")
     plotting_queue.put((plot_team_trend_set,
-        ("Output_Files/Team_Files/Trend_Files/{}RatingScore.csv".format( prefix ),
+        ("Output_Files/Team_Files/Trend_Files/{}rating_score.csv".format( prefix ),
         ["Rating Date", "Rating Score"], 1.1, -.1, sigmoid_ticks,
-        "Graphs/Teams/Final_Rating_Score/{}rating_score_trend.png".format(
-            prefix
+        "Graphs/Teams/Final_Rating_Score/{}rating_score_trend.png".format(prefix
         ))))
 
 
@@ -1523,12 +1520,10 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={},
         process.join()
 
     # # remove all the instance files to save clutter
-    for dir in \
-        os.walk(os.getcwd() + "/Output_Files/Team_Files/Instance_Files"):
+    for dir in os.walk(os.getcwd() + "/Output_Files/Team_Files/Instance_Files"):
         for file in dir[2]:
             os.remove(os.getcwd() + "/Output_Files/Team_Files/Instance_Files/" + file)
-    for dir in \
-        os.walk(os.getcwd() + "/Output_Files/Player_Files/Instance_Files"):
+    for dir in os.walk(os.getcwd() + "/Output_Files/Player_Files/Instance_Files"):
         for file in dir[2]:
             os.remove(os.getcwd() + "/Output_Files/Player_Files/Instance_Files/" + file)
     """ print("played game parser cleanup")
@@ -1947,9 +1942,9 @@ def run_main_engine() -> None:
 # the __main__ block; they must be module globals so every function can read
 # them without them being threaded through every call signature.
 REG_SEASON_COMPLETE = False
-TREND_FREQUENCY = 0
+TREND_FREQUENCY = 1
 TREND_DAY = 5
-SEASON = "20262027"
+SEASON = "20252026"
 
 
 def run_main_program() -> None:
