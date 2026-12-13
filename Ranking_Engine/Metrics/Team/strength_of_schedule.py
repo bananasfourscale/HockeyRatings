@@ -55,16 +55,14 @@ class Strength_of_Schedule(Team_Metric):
         # now give points between 0 and 1 to each team
         # depending on the game result
         if final_game_state == "REG":
-            game_value[winner] = \
-                self.WIN_REGULATION_WEIGHT
-            game_value[loser] = \
-                self.LOSE_REGULATION_WEIGHT
+            game_value[winner] = self.WIN_REGULATION_WEIGHT
+            game_value[loser] = self.LOSE_REGULATION_WEIGHT
         elif final_game_state == "OT":
-            game_value[winner] = ( self.WIN_OT_WEIGHT )
-            game_value[loser] = ( self.LOSE_OT_WEIGHT )
+            game_value[winner] = (self.WIN_OT_WEIGHT)
+            game_value[loser] = (self.LOSE_OT_WEIGHT)
         else:
-            game_value[winner] = ( self.WIN_SO_WEIGHT )
-            game_value[loser] = ( self.LOSE_SO_WEIGHT )
+            game_value[winner] = (self.WIN_SO_WEIGHT)
+            game_value[loser] = (self.LOSE_SO_WEIGHT)
 
         return {
             winner : {self.name : game_value[winner]},

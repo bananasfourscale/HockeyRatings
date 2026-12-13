@@ -85,6 +85,22 @@ divisions = {
 VERSION_MAJOR = 8
 VERSION_MINOR = 0
 
+# The season being run. This is the default/fallback value; the GUI can override
+# it at runtime via set_season(), and every consumer reads it through get_season()
+# so the value is always resolved at call time (not bound at import time).
+SEASON = "20262027"
+
+
+def set_season(value : str="") -> None:
+    global SEASON
+    SEASON = value
+
+
+def get_season() -> str:
+    # Blank (or cleared) field falls back to the default season so every
+    # consumer transparently uses it without each caller handling the empty case.
+    return SEASON if SEASON else "20262027"
+
 EYE_TEST_WEIGHT = 0.01
 
 class total_rating_weights(Enum):

@@ -41,7 +41,9 @@ class Power_Play(Team_Metric):
                 self.pp_chances[team] = data_set[team]['pp_chances']
 
 
-    def scale_rating(self) -> None: # divide by sample size of pp chances rather than games played
+    def scale_rating(self) -> None: 
+
+        # divide by sample size of pp chances rather than games played
         for team in self.base_rating.keys():
             if self.pp_chances[team] > 0:
                 self.final_rating[team] = (self.base_rating[team] / self.pp_chances[team])

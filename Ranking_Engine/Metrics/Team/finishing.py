@@ -53,12 +53,12 @@ class Finishing(Team_Metric):
                 elif shot['team_id'] == away_id:
                     team_key = away_team
                 else:
+
                     # shot not attributable to either team, skip
                     continue
 
                 zone = get_shot_zone(shot['x'], shot['y'])
                 league_rate = lookup_scoring_rate(zone, shot['shot_type'])
-
                 data_set[team_key]['sog_count'] += 1
                 if shot['is_goal']:
                     data_set[team_key][self.name] += (1.0 - league_rate)
@@ -82,7 +82,9 @@ class Finishing(Team_Metric):
                 self.sog_count[team] = data_set[team]['sog_count']
 
 
-    def scale_rating(self) -> None: # divide by sample size of SOG rather than games played
+    def scale_rating(self) -> None: 
+
+        # divide by sample size of SOG rather than games played
         for team in self.base_rating.keys():
             if self.sog_count[team] > 0:
                 self.final_rating[team] = ( self.base_rating[team] / self.sog_count[team] )

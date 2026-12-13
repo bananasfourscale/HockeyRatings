@@ -104,6 +104,6 @@ class Shot_Quality(Team_Metric):
     def scale_rating(self) -> None: # divide by sample size of total attempts rather than games played
         for team in self.base_rating.keys():
             if self.attempt_count[team] > 0:
-                self.final_rating[team] = ( self.base_rating[team] / self.attempt_count[team] )
+                self.final_rating[team] = (self.base_rating[team] / self.attempt_count[team])
             else:
                 self.final_rating[team] = 0

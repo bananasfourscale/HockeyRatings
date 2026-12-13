@@ -16,7 +16,9 @@ from Ranking_Engine.Configuration.weights import (
     defenseman_weights,
     divisions,
     forward_weights,
+    get_season,
     goalie_weights,
+    set_season,
     team_weights,
 )
 from Ranking_Engine.Data_Base.csv_writer import (
@@ -522,11 +524,11 @@ def plot_combined_team_metrics(game_types : str="R", plotting_queue : Queue=None
     else:
         prefix = "Post_Season_"
     write_out_file(
-        "Output_Files/Team_Files/Instance_Files/{}TotalRating.csv".format( prefix ),
+        "Output_Files/Team_Files/Instance_Files/{}/{}TotalRating.csv".format( get_season(), prefix ),
         ["Team", "Total Rating"], team_total_rating
     )
     plotting_queue.put((plot_data_set,
-        ("Output_Files/Team_Files/Instance_Files/{}TotalRating.csv".format( prefix ),
+        ("Output_Files/Team_Files/Instance_Files/{}/{}TotalRating.csv".format( get_season(), prefix ),
         ["Team", "Total Rating"], 1.0, 0.0, sigmoid_ticks,
         "Graphs/Teams/Final_Rating_Score/{}final_rating_score.png".format(
             prefix
@@ -554,20 +556,21 @@ def plot_trend_team_metrics(game_types : str="R", plotting_queue : Queue=None) -
             )))
 
     # absolute ranking
-    update_trend_file("Output_Files/Team_Files/Trend_Files/{}absolute_rankings.csv".format(prefix), ranking_absolutes,
-        "Absolute Ranking")
+    update_trend_file(
+        "Output_Files/Team_Files/Trend_Files/{}/{}absolute_rankings.csv".format(get_season(), prefix),
+        ranking_absolutes, "Absolute Ranking")
     plotting_queue.put((plot_team_trend_set,
-        ("Output_Files/Team_Files/Trend_Files/{}absolute_rankings.csv".format(prefix),
+        ("Output_Files/Team_Files/Trend_Files/{}/{}absolute_rankings.csv".format(get_season(), prefix),
         ["Rating Date", "Absolute Ranking"], 0, 33, range(1, 33, 1),
         "Graphs/Teams/Final_Rating_Score/{}absolute_ranking_trend.png".format(prefix
         ))))
 
     # average ranking
     update_trend_file(
-        "Output_Files/Team_Files/Trend_Files/{}average_rankings.csv".format( prefix ),
+        "Output_Files/Team_Files/Trend_Files/{}/{}average_rankings.csv".format(get_season(), prefix),
         ranking_averages, "Average Ranking")
     plotting_queue.put((plot_team_trend_set,
-        ("Output_Files/Team_Files/Trend_Files/{}average_rankings.csv".format( prefix ),
+        ("Output_Files/Team_Files/Trend_Files/{}/{}average_rankings.csv".format(get_season(), prefix),
         ["Rating Date", "Average Ranking"], 0, 33, range(1, 33, 1),
         "Graphs/Teams/Final_Rating_Score/{}average_ranking_trend.png".format(
             prefix
@@ -575,10 +578,10 @@ def plot_trend_team_metrics(game_types : str="R", plotting_queue : Queue=None) -
 
     # final rating
     update_trend_file(
-        "Output_Files/Team_Files/Trend_Files/{}rating_score.csv".format( prefix ),
+        "Output_Files/Team_Files/Trend_Files/{}/{}rating_score.csv".format(get_season(), prefix),
         total_rating_trend, "Rating Score")
     plotting_queue.put((plot_team_trend_set,
-        ("Output_Files/Team_Files/Trend_Files/{}rating_score.csv".format( prefix ),
+        ("Output_Files/Team_Files/Trend_Files/{}/{}rating_score.csv".format(get_season(), prefix),
         ["Rating Date", "Rating Score"], 1.1, -.1, sigmoid_ticks,
         "Graphs/Teams/Final_Rating_Score/{}rating_score_trend.png".format(prefix
         ))))
@@ -591,9 +594,9 @@ def plot_supplimental_team_metrics(game_types : str="R", plotting_queue : Queue=
         prefix = "Post_Season_"
 
     plotting_queue.put((plot_quadrant_set,
-        ("Output_Files/Team_Files/Instance_Files/{}finishing_corrected.csv".format( prefix ),
-        "Output_Files/Team_Files/Instance_Files/{}shot_quality_corrected.csv".format(
-            prefix
+        ("Output_Files/Team_Files/Instance_Files/{}/{}finishing_corrected.csv".format( get_season(), prefix ),
+        "Output_Files/Team_Files/Instance_Files/{}/{}shot_quality_corrected.csv".format(
+            get_season(), prefix
         ),
         "Finishing", "Shot Quality", "Finishing vs Shot Quality",
         "Graphs/Teams/Supplimental/{}finishing_vs_shot_quality.png".format(
@@ -610,10 +613,10 @@ def plot_average_player_team_metrics(game_types : str="R", plotting_queue : Queu
 
     # Average Goalie Ranking
     write_out_file(
-        "Output_Files/Team_Files/Instance_Files/{}AvgGoalie.csv".format( prefix ),
+        "Output_Files/Team_Files/Instance_Files/{}/{}AvgGoalie.csv".format( get_season(), prefix ),
         ["Team", "Average Goalie"], average_goalie_rating)
     plotting_queue.put((plot_data_set,
-        ("Output_Files/Team_Files/Instance_Files/{}AvgGoalie.csv".format( prefix ),
+        ("Output_Files/Team_Files/Instance_Files/{}/{}AvgGoalie.csv".format( get_season(), prefix ),
         ["Team", "Average Goalie"], 0.0, 0.0, [],
         "Graphs/Teams/Average_Player_Ratings/{}".format(prefix) +
             "average_goalie_rating.png",
@@ -622,10 +625,10 @@ def plot_average_player_team_metrics(game_types : str="R", plotting_queue : Queu
     
     # Average Forward Ranking
     write_out_file(
-        "Output_Files/Team_Files/Instance_Files/{}AvgForward.csv".format( prefix ),
+        "Output_Files/Team_Files/Instance_Files/{}/{}AvgForward.csv".format( get_season(), prefix ),
         ["Team", "Average Forward"], average_forward_rating)
     plotting_queue.put((plot_data_set,
-        ("Output_Files/Team_Files/Instance_Files/{}AvgForward.csv".format( prefix ),
+        ("Output_Files/Team_Files/Instance_Files/{}/{}AvgForward.csv".format( get_season(), prefix ),
         ["Team", "Average Forward"], 0.0, 0.0, [],
         "Graphs/Teams/Average_Player_Ratings/{}".format(prefix) +
             "average_forward_rating.png",
@@ -634,10 +637,10 @@ def plot_average_player_team_metrics(game_types : str="R", plotting_queue : Queu
     
     # Average Defensemen Ranking
     write_out_file(
-        "Output_Files/Team_Files/Instance_Files/{}AvgDefenseman.csv".format( prefix ),
+        "Output_Files/Team_Files/Instance_Files/{}/{}AvgDefenseman.csv".format( get_season(), prefix ),
         ["Team", "Average Defenseman"], average_defenseman_rating)
     plotting_queue.put((plot_data_set,
-        ("Output_Files/Team_Files/Instance_Files/{}AvgDefenseman.csv".format( prefix ),
+        ("Output_Files/Team_Files/Instance_Files/{}/{}AvgDefenseman.csv".format( get_season(), prefix ),
         ["Team", "Average Defenseman"], 0.0, 0.0, [],
         "Graphs/Teams/Average_Player_Ratings/" +
             "{}average_defenseman_rating.png".format(prefix),
@@ -646,10 +649,10 @@ def plot_average_player_team_metrics(game_types : str="R", plotting_queue : Queu
     
     # Average Roster Ranking
     write_out_file(
-        "Output_Files/Team_Files/Instance_Files/{}AvgPlayer.csv".format(prefix),
+        "Output_Files/Team_Files/Instance_Files/{}/{}AvgPlayer.csv".format(get_season(), prefix),
         ["Team", "Average Player"], average_player_rating)
     plotting_queue.put((plot_data_set,
-        ("Output_Files/Team_Files/Instance_Files/{}AvgPlayer.csv".format( prefix),
+        ("Output_Files/Team_Files/Instance_Files/{}/{}AvgPlayer.csv".format(get_season(), prefix),
         ["Team", "Average Player"], 0.0, 0.0, [],
         "Graphs/Teams/Average_Player_Ratings/{}".format(prefix) +
             "average_player_rating.png",
@@ -789,36 +792,36 @@ def plot_combined_player_metrics(game_types : str="R") -> None:
 
     # Goalies
     write_out_player_file(
-        "Output_Files/Player_Files/Instance_Files/{}".format(prefix) +
+        "Output_Files/Player_Files/Instance_Files/{}/{}".format(get_season(), prefix) +
             "Goalie_Total_Rating.csv",
         ["Goalie", "Total Rating", "Team"], goalie_total_rating, goalie_teams)
     plot_player_ranking(
-        "Output_Files/Player_Files/Instance_Files/{}".format(prefix) +
+        "Output_Files/Player_Files/Instance_Files/{}/{}".format(get_season(), prefix) +
             "Goalie_Total_Rating.csv",
         ["Goalie", "Total Rating"], 1.0, 0.0, sigmoid_ticks,
         "Graphs/Goalies/Total_Rating/{}goalie_total_rating.png".format(prefix))
     
     # Forwards
     write_out_player_file(
-        "Output_Files/Player_Files/Instance_Files/" +
-            "{}Forward_Total_Rating.csv".format(prefix),
+        "Output_Files/Player_Files/Instance_Files/{}/{}Forward_Total_Rating.csv".format(
+            get_season(), prefix),
         ["Forward", "Total Rating", "Team"], forward_total_rating,
         forward_teams)
     plot_player_ranking(
-        "Output_Files/Player_Files/Instance_Files/" +
-            "{}Forward_Total_Rating.csv".format(prefix),
+        "Output_Files/Player_Files/Instance_Files/{}/{}Forward_Total_Rating.csv".format(
+            get_season(), prefix),
         ["Forward", "Total Rating"], 1.0, 0.0, sigmoid_ticks,
         "Graphs/Forward/Total_Rating/{}forward_total_rating.png".format( prefix ))
 
     # Defense
     write_out_player_file(
-        "Output_Files/Player_Files/Instance_Files/" +
-            "{}Defensemen_Total_Rating.csv".format(prefix),
+        "Output_Files/Player_Files/Instance_Files/{}/{}Defensemen_Total_Rating.csv".format(
+            get_season(), prefix),
         ["Defensemen", "Total Rating", "Team"], defensemen_total_rating,
         defensemen_teams)
     plot_player_ranking(
-        "Output_Files/Player_Files/Instance_Files/" +
-            "{}Defensemen_Total_Rating.csv".format(prefix),
+        "Output_Files/Player_Files/Instance_Files/{}/{}Defensemen_Total_Rating.csv".format(
+            get_season(), prefix),
         ["Defensemen", "Total Rating"], 1.0, 0.0, sigmoid_ticks,
         "Graphs/Defensemen/Total_Rating/" +
             "{}defensemen_total_rating.png".format(prefix ))
@@ -1354,7 +1357,7 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={},
             prefix = "Post_Season_"
 
         # open the total rating file for all teams and copy out the data
-        with open("Output_Files/Team_Files/Instance_Files/{}".format(prefix) +
+        with open("Output_Files/Team_Files/Instance_Files/{}/{}".format(get_season(), prefix) +
                 "TotalRating.csv",
             'r', newline='', encoding='utf-16') as csv_read_file:
             csv_reader = csv.reader(csv_read_file, delimiter='\t', quotechar='|', quoting=csv.QUOTE_MINIMAL)
@@ -1371,7 +1374,7 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={},
             'a+', newline='', encoding='utf-16') as csv_write_file:
             csv_writer = csv.writer(csv_write_file, delimiter=',', quotechar='|', quoting=csv.QUOTE_MINIMAL)
             for row in row_list:
-                writeout = [SEASON[0:4] + "-" + SEASON[4:]]
+                writeout = [get_season()[0:4] + "-" + get_season()[4:]]
                 writeout.append(row[0])
                 writeout.append(divisions[row[0]])
                 writeout.append(row[1])
@@ -1392,7 +1395,7 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={},
         # open the total rating file for all teams and copy out the data
         print("Reading Out Goalie Total File")
         with open(
-            "Output_Files/Player_Files/Instance_Files/{}".format(prefix) +
+            "Output_Files/Player_Files/Instance_Files/{}/{}".format(get_season(), prefix) +
                 "Goalie_Total_Rating.csv",
             'r', newline='', encoding='utf-16') as csv_read_file:
             csv_reader = csv.reader(csv_read_file, delimiter='\t', quotechar='|', quoting=csv.QUOTE_MINIMAL)
@@ -1412,7 +1415,7 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={},
             'a+', newline='', encoding='utf-16') as csv_write_file:
             csv_writer = csv.writer(csv_write_file, delimiter=',', quotechar='|', quoting=csv.QUOTE_MINIMAL)
             for row in row_list:
-                writeout = [SEASON[0:4] + "-" + SEASON[4:]]
+                writeout = [get_season()[0:4] + "-" + get_season()[4:]]
                 writeout.append( row[0].split(" ")[1] + " " + row[0].split(" ")[2])
                 writeout.append(row[2])
                 writeout.append(row[1])
@@ -1432,7 +1435,7 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={},
         # open the total rating file for all teams and copy out the data
         print("Reading Out Forward Total File")
         with open(
-            "Output_Files/Player_Files/Instance_Files/{}".format(prefix) +
+            "Output_Files/Player_Files/Instance_Files/{}/{}".format(get_season(), prefix) +
                 "Forward_Total_Rating.csv",
             'r', newline='', encoding='utf-16') as csv_read_file:
             csv_reader = csv.reader(csv_read_file, delimiter='\t', quotechar='|', quoting=csv.QUOTE_MINIMAL)
@@ -1452,7 +1455,7 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={},
             'a+', newline='', encoding='utf-16') as csv_write_file:
             csv_writer = csv.writer(csv_write_file, delimiter=',', quotechar='|', quoting=csv.QUOTE_MINIMAL)
             for row in row_list:
-                writeout = [SEASON[0:4] + "-" + SEASON[4:]]
+                writeout = [get_season()[0:4] + "-" + get_season()[4:]]
                 writeout.append( row[0].split(" ")[1] + " " + row[0].split(" ")[2])
                 writeout.append(row[2])
                 writeout.append(row[1])
@@ -1472,7 +1475,7 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={},
         # open the total rating file for all teams and copy out the data
         print("Reading Out Defensemen Total File")
         with open(
-            "Output_Files/Player_Files/Instance_Files/{}".format(prefix) +
+            "Output_Files/Player_Files/Instance_Files/{}/{}".format(get_season(), prefix) +
                 "Defensemen_Total_Rating.csv",
             'r', newline='', encoding='utf-16') as csv_read_file:
             csv_reader = csv.reader(csv_read_file, delimiter='\t', quotechar='|', quoting=csv.QUOTE_MINIMAL)
@@ -1493,7 +1496,7 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={},
             'a+', newline='', encoding='utf-16') as csv_write_file:
             csv_writer = csv.writer(csv_write_file, delimiter=',', quotechar='|', quoting=csv.QUOTE_MINIMAL)
             for row in row_list:
-                writeout = [SEASON[0:4] + "-" + SEASON[4:]]
+                writeout = [get_season()[0:4] + "-" + get_season()[4:]]
                 writeout.append( row[0].split(" ")[1] + " " + row[0].split(" ")[2])
                 writeout.append(row[2])
                 writeout.append(row[1])
@@ -1519,13 +1522,9 @@ def run_played_game_parser_engine(game_types : str="R", game_list : dict={},
     for process in plotting_process_list:
         process.join()
 
-    # # remove all the instance files to save clutter
-    for dir in os.walk(os.getcwd() + "/Output_Files/Team_Files/Instance_Files"):
-        for file in dir[2]:
-            os.remove(os.getcwd() + "/Output_Files/Team_Files/Instance_Files/" + file)
-    for dir in os.walk(os.getcwd() + "/Output_Files/Player_Files/Instance_Files"):
-        for file in dir[2]:
-            os.remove(os.getcwd() + "/Output_Files/Player_Files/Instance_Files/" + file)
+    # instance files are intentionally kept (season-scoped) so the graphing
+    # utility can render the per-run team / player bar charts and the quadrant
+    # plot from disk after the run finishes.
     """ print("played game parser cleanup")
     print_time_diff(start, time.time()) """
             
@@ -1793,7 +1792,7 @@ def run_upcoming_game_parser_engine(game_types : str="R", game_list : dict={})\
             odds_list = "{:.2f}".format(1 / final_team_ratings[match][0]) + \
                 " : " + "{:.2f}".format(1 / final_team_ratings[match][1])
             write_out_matches_file(
-                "Output_Files/Team_Files/Trend_Files/{}.csv".format(file_name),
+                "Output_Files/Team_Files/Trend_Files/{}/{}.csv".format(get_season(), file_name),
                 ["Rating", "Home Odds", "Away Odds"],
                 ["Total", "Clutch", "Goal Differential", "Penalty Kill",
                     "Power Play", "Recent Form", "Shot Differential",
@@ -1801,17 +1800,26 @@ def run_upcoming_game_parser_engine(game_types : str="R", game_list : dict={})\
                     "Defenseman Rating"],
                 final_team_ratings[match])
             plot_matches_ranking(
-                "Output_Files/Team_Files/Trend_Files/{}.csv".format(file_name),
+                "Output_Files/Team_Files/Trend_Files/{}/{}.csv".format(get_season(), file_name),
                 [team_names[0], team_names[1]], sigmoid_ticks,
                 "Graphs/Teams/Matches/{}.png".format(file_name), odds_list)
             
 
 def gather_match_records() -> None: # get all the match data
+    # sync the season from the GUI field (blank falls back to the default in get_season)
+    set_season(get_widget('season-entry').get().strip())
+
+    # clear any previous season's data so runs are isolated
+    regular_season_matches.clear()
+    upcoming_matches.clear()
+    playoff_matches.clear()
+    upcoming_playoff_matches.clear()
+
     add_progress_frame()
     update_progress_text("Gathering All Match Data: ")
     match_data_start = time.time()
     print("Gathering All Match Data")
-    match_tuple = get_game_records(SEASON)
+    match_tuple = get_game_records(get_season())
     for key in match_tuple[0].keys():
         regular_season_matches[key] = match_tuple[0][key]
     for key in match_tuple[1].keys():
@@ -1826,6 +1834,26 @@ def gather_match_records() -> None: # get all the match data
 
 def run_main_engine() -> None:
     freeze_support()
+
+    # sync the season from the GUI field before any run work, so the whole
+    # engine (trend paths, yearly files, etc.) writes under the chosen season
+    set_season(get_widget('season-entry').get().strip())
+
+    # reset all metrics so each run starts from zero regardless of the
+    # previous season's state (guards against running season A then B
+    # in the same process without a restart)
+    for metric in team_metrics:
+        metric.reset_ratings()
+    for metric in player_metrics_list:
+        metric.reset_ratings()
+    save_percentage_metric.rating_reset()
+    team_total_rating.clear()
+    goalie_total_rating.clear()
+    forward_total_rating.clear()
+    defensemen_total_rating.clear()
+    goalie_teams.clear()
+    forward_teams.clear()
+    defensemen_teams.clear()
 
     # Create this run's worker queues as LOCAL variables and rebind the module
     # names to them so every nested function (run_played_game_parser_engine,
@@ -1915,17 +1943,17 @@ def run_main_engine() -> None:
         REG_SEASON_COMPLETE = False
 
         # if playoffs have started then run post processing on those games
-        start = time.time()
-        if len(playoff_matches) > 0 :
-            add_progress_frame()
-            print("Running Post Season Post Process\n")
-            run_played_game_parser_engine("P", playoff_matches,
-                match_input_queue, match_output_queue, plotting_queue,
-                    dummy_queue)
-            close_progress_frame()
+        # start = time.time()
+        # if len(playoff_matches) > 0 :
+        #     add_progress_frame()
+        #     print("Running Post Season Post Process\n")
+        #     run_played_game_parser_engine("P", playoff_matches,
+        #         match_input_queue, match_output_queue, plotting_queue,
+        #             dummy_queue)
+        #     close_progress_frame()
 
-            # if there are matches in the schedule that are still upcoming then process
-            print_time_diff(start, time.time())
+        #     # if there are matches in the schedule that are still upcoming then process
+        #     print_time_diff(start, time.time())
     finally:
         # All engine phases are done (or an exception unwound them) and every
         # worker has been joined. Release the four engine queues' semaphore
@@ -1944,7 +1972,6 @@ def run_main_engine() -> None:
 REG_SEASON_COMPLETE = False
 TREND_FREQUENCY = 1
 TREND_DAY = 5
-SEASON = "20252026"
 
 
 def run_main_program() -> None:
@@ -1962,6 +1989,14 @@ def run_main_program() -> None:
 
     # create the main welcome frame
     construct_main_menu(gather_match_records, run_main_engine)
+
+    # explicit close protocol so the process exits cleanly when the user
+    # closes the window -- the default Tk destroy can hang if a matplotlib
+    # figure manager is still alive (the graphing window mounts figures).
+    # _on_main_window_close closes all pyplot figures first, then destroys.
+    from Ranking_Engine.User_Interface.main_window import _on_main_window_close
+    main_window.protocol("WM_DELETE_WINDOW", _on_main_window_close)
+
     tk.mainloop()
 
 

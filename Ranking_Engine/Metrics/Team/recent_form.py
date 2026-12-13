@@ -1,3 +1,5 @@
+from Ranking_Engine.Configuration.weights import get_season
+
 from .team_metric import Team_Metric
 
 
@@ -131,8 +133,7 @@ class Recent_Form(Team_Metric):
             # the teams longest streak
             else:
                 self.streak_info[team]["current_streak_count"] += 1
-                if self.streak_info[team]["current_streak_count"] > \
-                    self.streak_info[team]["longest_streak_count"]:
+                if self.streak_info[team]["current_streak_count"] > self.streak_info[team]["longest_streak_count"]:
 
                     self.streak_info[team]["longest_streak_count"] = self.streak_info[team]["current_streak_count"]
                     self.streak_info[team]["longest_streak_ordinal"] = streak
@@ -206,11 +207,11 @@ class Recent_Form(Team_Metric):
 
             # longest streak score
             if self.streak_info[team]['longest_streak_ordinal'] == "W":
-                self.longest_streak_rating[team] = ( self.streak_info[team]['longest_streak_count'] )
+                self.longest_streak_rating[team] = (self.streak_info[team]['longest_streak_count'])
             elif self.streak_info[team]['longest_streak_ordinal'] == "L":
-                self.longest_streak_rating[team] = ( self.streak_info[team]['longest_streak_count'] * -1 )
+                self.longest_streak_rating[team] = (self.streak_info[team]['longest_streak_count'] * -1)
             else:
-                self.longest_streak_rating[team] = ( self.streak_info[team]['longest_streak_count'] * (-1.0 / 3.0) )
+                self.longest_streak_rating[team] = (self.streak_info[team]['longest_streak_count'] * (-1.0 / 3.0))
 
             # recent games scoring
             self.last_10_rating[team] = sum(self.last_10_info[team])
@@ -231,7 +232,7 @@ class Recent_Form(Team_Metric):
         # average streak
         data_file_name = "{}_{}_base.csv".format(prefix, "average_streak")
         arg_dict = {
-            "data_file_name" : "Output_Files/Team_Files/Instance_Files/" + data_file_name,
+            "data_file_name" : "Output_Files/Team_Files/Instance_Files/{}/".format(get_season()) + data_file_name,
             "title_args" : ["Team", "Average Streak Base"],
             "data_dict" : self.total_streak_rating,
             "graph_name" : "Graphs/Teams/{}/{}_base.png".format(self.name.title(), prefix + "average_streak"),
@@ -242,7 +243,7 @@ class Recent_Form(Team_Metric):
         # longest streak
         data_file_name = "{}_{}_base.csv".format(prefix, "longest_streak")
         arg_dict = {
-            "data_file_name" : "Output_Files/Team_Files/Instance_Files/" + data_file_name,
+            "data_file_name" : "Output_Files/Team_Files/Instance_Files/{}/".format(get_season()) + data_file_name,
             "title_args" : ["Team", "Longest Streak Base"],
             "data_dict" : self.longest_streak_rating,
             "graph_name" : "Graphs/Teams/{}/{}_base.png".format(self.name.title(), prefix + "longest_streak"),
@@ -253,7 +254,7 @@ class Recent_Form(Team_Metric):
         # last 40
         data_file_name = "{}_{}_base.csv".format(prefix, "last_40_streak")
         arg_dict = {
-            "data_file_name" : "Output_Files/Team_Files/Instance_Files/" + data_file_name,
+            "data_file_name" : "Output_Files/Team_Files/Instance_Files/{}/".format(get_season()) + data_file_name,
             "title_args" : ["Team", "Last 40 Streak Base"],
             "data_dict" : self.last_40_rating,
             "graph_name" : "Graphs/Teams/{}/{}_base.png".format(self.name.title(), prefix + "last_40_streak"),
@@ -264,7 +265,7 @@ class Recent_Form(Team_Metric):
         # last 20
         data_file_name = "{}_{}_base.csv".format(prefix, "last_20_streak")
         arg_dict = {
-            "data_file_name" : "Output_Files/Team_Files/Instance_Files/" + data_file_name,
+            "data_file_name" : "Output_Files/Team_Files/Instance_Files/{}/".format(get_season()) + data_file_name,
             "title_args" : ["Team", "Last 20 Streak Base"],
             "data_dict" : self.last_20_rating,
             "graph_name" : "Graphs/Teams/{}/{}_base.png".format(self.name.title(), prefix + "last_20_streak"),
@@ -275,7 +276,7 @@ class Recent_Form(Team_Metric):
         # last 10
         data_file_name = "{}_{}_base.csv".format(prefix, "last_10_streak")
         arg_dict = {
-            "data_file_name" : "Output_Files/Team_Files/Instance_Files/" + data_file_name,
+            "data_file_name" : "Output_Files/Team_Files/Instance_Files/{}/".format(get_season()) + data_file_name,
             "title_args" : ["Team", "Last 10 Streak Base"],
             "data_dict" : self.last_10_rating,
             "graph_name" : "Graphs/Teams/{}/{}_base.png".format(self.name.title(), prefix + "last_10_streak"),
@@ -286,7 +287,7 @@ class Recent_Form(Team_Metric):
         # final rating
         data_file_name = "{}_{}_base.csv".format(prefix, self.name)
         arg_dict = {
-            "data_file_name" : "Output_Files/Team_Files/Instance_Files/" + data_file_name,
+            "data_file_name" : "Output_Files/Team_Files/Instance_Files/{}/".format(get_season()) + data_file_name,
             "title_args" : ["Team", self.name + " Base"],
             "data_dict" : self.final_rating,
             "graph_name" : "Graphs/Teams/{}/{}_base.png".format(self.name.title(), prefix + self.name),
@@ -326,10 +327,12 @@ class Recent_Form(Team_Metric):
         return arg_list
     
 
-    def get_corrected_print_args(self, prefix : str="") -> list: # average streak
+    def get_corrected_print_args(self, prefix : str="") -> list:
+    
+        # average streak
         data_file_name = "{}_{}_corrected.csv".format(prefix, "average_streak")
         arg_dict = {
-            "data_file_name" : "Output_Files/Team_Files/Instance_Files/" + data_file_name,
+            "data_file_name" : "Output_Files/Team_Files/Instance_Files/{}/".format(get_season()) + data_file_name,
             "title_args" : ["Team", "Average Streak Corrected"],
             "data_dict" : self.total_streak_rating,
             "graph_name" : "Graphs/Teams/{}/{}_corrected.png".format(self.name.title(), prefix + "average_streak"),
@@ -340,7 +343,7 @@ class Recent_Form(Team_Metric):
         # longest streak
         data_file_name = "{}_{}_corrected.csv".format(prefix, "longest_streak")
         arg_dict = {
-            "data_file_name" : "Output_Files/Team_Files/Instance_Files/" + data_file_name,
+            "data_file_name" : "Output_Files/Team_Files/Instance_Files/{}/".format(get_season()) + data_file_name,
             "title_args" : ["Team", "Longest Streak Corrected"],
             "data_dict" : self.longest_streak_rating,
             "graph_name" : "Graphs/Teams/{}/{}_corrected.png".format(self.name.title(), prefix + "longest_streak"),
@@ -351,7 +354,7 @@ class Recent_Form(Team_Metric):
         # last 40
         data_file_name = "{}_{}_corrected.csv".format(prefix, "last_40_streak")
         arg_dict = {
-            "data_file_name" : "Output_Files/Team_Files/Instance_Files/" + data_file_name,
+            "data_file_name" : "Output_Files/Team_Files/Instance_Files/{}/".format(get_season()) + data_file_name,
             "title_args" : ["Team", "Last 40 Streak Corrected"],
             "data_dict" : self.last_40_rating,
             "graph_name" : "Graphs/Teams/{}/{}_corrected.png".format(self.name.title(), prefix + "last_40_streak"),
@@ -362,7 +365,7 @@ class Recent_Form(Team_Metric):
         # last 20
         data_file_name = "{}_{}_corrected.csv".format(prefix, "last_20_streak")
         arg_dict = {
-            "data_file_name" : "Output_Files/Team_Files/Instance_Files/" + data_file_name,
+            "data_file_name" : "Output_Files/Team_Files/Instance_Files/{}/".format(get_season()) + data_file_name,
             "title_args" : ["Team", "Last 20 Streak Corrected"],
             "data_dict" : self.last_20_rating,
             "graph_name" : "Graphs/Teams/{}/{}_corrected.png".format(self.name.title(), prefix + "last_20_streak"),
@@ -373,7 +376,7 @@ class Recent_Form(Team_Metric):
         # last 10
         data_file_name = "{}_{}_corrected.csv".format(prefix, "last_10_streak")
         arg_dict = {
-            "data_file_name" : "Output_Files/Team_Files/Instance_Files/" + data_file_name,
+            "data_file_name" : "Output_Files/Team_Files/Instance_Files/{}/".format(get_season()) + data_file_name,
             "title_args" : ["Team", "Last 10 Streak Corrected"],
             "data_dict" : self.last_10_rating,
             "graph_name" : "Graphs/Teams/{}/{}_corrected.png".format(self.name.title(), prefix + "last_10_streak"),
@@ -384,7 +387,7 @@ class Recent_Form(Team_Metric):
         # final rating
         data_file_name = "{}_{}_corrected.csv".format(prefix, "final")
         arg_dict = {
-            "data_file_name" : "Output_Files/Team_Files/Instance_Files/" + data_file_name,
+            "data_file_name" : "Output_Files/Team_Files/Instance_Files/{}/".format(get_season()) + data_file_name,
             "title_args" : ["Team", "Final Corrected"],
             "data_dict" : self.final_rating,
             "graph_name" : "Graphs/Teams/{}/{}_corrected.png".format(self.name.title(), prefix + self.name),

@@ -1,3 +1,6 @@
+from Ranking_Engine.Configuration.weights import get_season
+
+
 class Team_Metric():
 
     COMPARATOR_LIST = [
@@ -11,7 +14,6 @@ class Team_Metric():
         self.trend_rating = {}
         self.games_played = {}
         self.name = name
-
         if comparator not in self.COMPARATOR_LIST:
             self.comparator = 'total'
         else:
@@ -102,13 +104,14 @@ class Team_Metric():
 
     def scale_rating(self) -> None:
         for team in self.base_rating.keys():
-            self.final_rating[team] = ( self.base_rating[team] / self.games_played[team] )
+            self.final_rating[team] = (self.base_rating[team] / self.games_played[team])
 
     
     def update_trend(self, date : str="") -> None:
         if (date == "") or (date in self.trend_rating.keys()):
 
             return
+
         self.trend_rating[date] = {}
         for team in self.final_rating.keys():
             self.trend_rating[date][team] = self.final_rating[team]
@@ -118,7 +121,7 @@ class Team_Metric():
         data_file_name = "{}{}_base.csv".format(prefix, self.name)
         arg_dict = {
             "data_file_name" :
-                "Output_Files/Team_Files/Instance_Files/" + data_file_name,
+                "Output_Files/Team_Files/Instance_Files/{}/".format(get_season()) + data_file_name,
             "title_args" : ["Team", self.name + "Base"],
             "data_dict" : self.final_rating,
             "graph_name" : 
@@ -142,7 +145,7 @@ class Team_Metric():
         data_file_name = "{}{}_corrected.csv".format(prefix, self.name)
         arg_dict = {
             "data_file_name" :
-                "Output_Files/Team_Files/Instance_Files/" + data_file_name,
+                "Output_Files/Team_Files/Instance_Files/{}/".format(get_season()) + data_file_name,
             "title_args" : ["Team", self.name + "Corrected"],
             "data_dict" : self.final_rating,
             "graph_name" : 
@@ -157,7 +160,7 @@ class Team_Metric():
         data_file_name = "{}{}_trend.csv".format(prefix, self.name)
         arg_dict = {
             "data_file_name" :
-                "Output_Files/Team_Files/Trend_Files/" + data_file_name,
+                "Output_Files/Team_Files/Trend_Files/{}/".format(get_season()) + data_file_name,
             "title_args" : ["Rating Date", self.name + "_Trend"],
             "data_dict" : self.trend_rating,
             "graph_name" : 

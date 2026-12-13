@@ -3,12 +3,9 @@ import warnings
 import os
 
 warnings.simplefilter(action='ignore', category=FutureWarning)
-# import PyQt5.QtCore
-import matplotlib
 import pandas as pd
 import seaborn as sns
 
-matplotlib.use('QtAgg')
 from matplotlib import pyplot as plotter
 
 # Dark cool-grey background for every graph.  figure.facecolor is the outer
@@ -213,7 +210,7 @@ team_tricode_map = {
 
 
 def plot_data_set(csv_file : str="", axis : list=[], upper_bound : float=0.0, lower_bound : float=0.0,
-    tick_set : list=[], image_file : str="", ascending : bool=False) -> None:
+    tick_set : list=[], image_file : str="", ascending : bool=False, display : bool=False) -> plotter.Figure:
 
     plot_data = pd.read_csv(csv_file, delimiter='\t', encoding='utf-16')
     plot_data = plot_data.sort_values(axis[1], ascending=ascending)
@@ -242,20 +239,25 @@ def plot_data_set(csv_file : str="", axis : list=[], upper_bound : float=0.0, lo
     plotter.axhline(plot_data[axis[1]].mean(), color='black', linewidth=2)
 
     # save the plot and then clear the settings so the next plot is clean
+    if display:
+        return plotter.gcf()
     plotter.savefig(image_file)
     plotter.clf()
     plotter.close()
 
 
 def plot_player_ranking(csv_file : str="", axis : list=[], upper_bound : float=0.0, lower_bound : float=0.0,
-    tick_set : list=[], image_file : str="", ascending : bool=False) -> None:
+    tick_set : list=[], image_file : str="", ascending : bool=False, display : bool=False) -> plotter.Figure:
 
     plot_data = pd.read_csv(csv_file, delimiter='\t', encoding='utf-16')
     plot_data = plot_data.sort_values(axis[1], ascending=ascending)
 
-    # determine the number of players to scale the graph accordingly
+    # determine the number of players to scale the graph accordingly.
+    # saved PNGs stay unbounded; figures mounted in the window are capped so a
+    # full roster (~600 players) doesn't overflow the X server pixmap
     num_players = plot_data.count().loc["Team"]
-    plotter.figure(figsize=(20, num_players/4), dpi=100)
+    fig_height = num_players/4 if not display else min(num_players/4, 30)
+    plotter.figure(figsize=(20, fig_height), dpi=100)
 
     # assign the correct Team color to each player in the list
     player_color_sorted_list = []
@@ -276,10 +278,15 @@ def plot_player_ranking(csv_file : str="", axis : list=[], upper_bound : float=0
         
         # if the data is empty then just clear the figure and return
         if (plot_min == 0) and (plot_max == 0):
+            # for the save path: clear and return nothing
+            # for the display path: return the (empty) figure so the window
+            # can mount it -- do NOT clf/close here, gcf() would create a
+            # second figure and leak the first one
+            if display:
+                return plotter.gcf()
             plotter.clf()
             plotter.close()
-
-            return
+            return None
 
         plotter.xlim(plot_min, plot_max)
     else:
@@ -288,13 +295,15 @@ def plot_player_ranking(csv_file : str="", axis : list=[], upper_bound : float=0
         plotter.xticks(tick_set)
 
     # save the figure to file and then close to save memory
+    if display:
+        return plotter.gcf()
     plotter.savefig(image_file, bbox_inches='tight')
     plotter.clf()
     plotter.close()
 
 
 def plot_team_trend_set(csv_file : str="", axis : list=[], upper_bound : float=0.0, lower_bound : float=0.0,
-    tick_set : list=[], image_file : str="") -> None:
+    tick_set : list=[], image_file : str="", display : bool=False) -> plotter.Figure:
 
     plot_data = pd.read_csv(csv_file, delimiter=',', encoding='utf-16')
     team_color_sorted_list = []
@@ -303,7 +312,12 @@ def plot_team_trend_set(csv_file : str="", axis : list=[], upper_bound : float=0
     for date in plot_data.loc[:,axis[0]]:
         if date not in season_list:
             season_list.append(date)
-    plotter.figure(figsize=(len(season_list)*4, 20), dpi=100)
+    # saved PNGs stay unbounded so the full season is readable; only figures
+    # mounted in the window get capped -- a ~170-date season would otherwise
+    # produce a ~700-inch-wide figure whose pixmap overflows the X server
+    # (BadValue on X_CreatePixmap)
+    fig_width = min(len(season_list)*4, 24) if display else len(season_list)*4
+    plotter.figure(figsize=(fig_width, 20), dpi=100)
     for team in plot_data.loc[:,"Team"]:
         if team not in team_list:
             team_color_sorted_list.append(team_color_hex_codes[team])
@@ -315,13 +329,15 @@ def plot_team_trend_set(csv_file : str="", axis : list=[], upper_bound : float=0
     plotter.tick_params(axis='x', which='major', labelsize=16)
     plotter.legend(bbox_to_anchor=(1.05, 1), loc='upper left', borderaxespad=0)
     plotter.ylim(lower_bound, upper_bound)
+    if display:
+        return plotter.gcf()
     plotter.savefig(image_file, bbox_inches='tight')
     plotter.clf()
     plotter.close()
 
 
 def plot_player_trend_set(csv_file : str="", axis : list=[], upper_bound : float=0.0, lower_bound : float=0.0,
-    tick_set : list=[], image_file : str="", ascending : bool=False) -> None:
+    tick_set : list=[], image_file : str="", ascending : bool=False, display : bool=False) -> plotter.Figure:
 
     plot_data = pd.read_csv(csv_file, delimiter=',', encoding='utf-16')
     plot_data = plot_data.sort_values(axis[1], ascending=ascending)
@@ -331,7 +347,10 @@ def plot_player_trend_set(csv_file : str="", axis : list=[], upper_bound : float
     for date in plot_data.loc[:,axis[0]]:
         if date not in season_list:
             season_list.append(date)
-    plotter.figure(figsize=(len(season_list)*4, 20), dpi=100)
+    # same rule as plot_team_trend_set: unbounded for saved PNGs, capped for
+    # figures returned to the window (display=True)
+    fig_width = min(len(season_list)*4, 24) if display else len(season_list)*4
+    plotter.figure(figsize=(fig_width, 20), dpi=100)
     for team in plot_data.loc[:,"Team"]:
         if team not in team_list:
             team_color_sorted_list.append(team_color_hex_codes[team])
@@ -343,10 +362,11 @@ def plot_player_trend_set(csv_file : str="", axis : list=[], upper_bound : float
         
         # if the data is empty then just clear the figure and return
         if (plot_min == 0) and (plot_max == 0):
+            if display:
+                return plotter.gcf()
             plotter.clf()
             plotter.close()
-
-            return
+            return None
 
         plotter.ylim(plot_min, plot_max)
     else:
@@ -356,13 +376,15 @@ def plot_player_trend_set(csv_file : str="", axis : list=[], upper_bound : float
     plot.set(yticks=tick_set)
     plotter.tick_params(axis='x', which='major', labelsize=16)
     plotter.legend(bbox_to_anchor=(1.05, 1), loc='upper left', borderaxespad=0)
+    if display:
+        return plotter.gcf()
     plotter.savefig(image_file, bbox_inches='tight')
     plotter.clf()
     plotter.close()
 
 
 def plot_matches_ranking(csv_file : str="", axis : list=[], tick_set : list=[], image_file : str="",
-    odds_list : str="") -> None:
+    odds_list : str="", display : bool=False) -> plotter.Figure:
 
     plot_data = pd.read_csv(csv_file, delimiter='\t', encoding='utf-16')
 
@@ -406,14 +428,20 @@ def plot_matches_ranking(csv_file : str="", axis : list=[], tick_set : list=[], 
         print("diff = {}".format(color_diff))
 
 
+    # saved PNGs stay unbounded; figures mounted in the window are capped so a
+    # full season (1312 games) doesn't overflow the X server pixmap
+    fig_height = num_games/2 if not display else min(num_games/2, 30)
+
     # make match plots stacked horizontal bar plots
     plot_data.set_index('Rating').plot(kind='barh', stacked=True, color=[home_color, away_color],
-        figsize=(20, num_games/2), title=chart_title, xticks=tick_set, xlim=(-0.1, 1.1))
+        figsize=(20, fig_height), title=chart_title, xticks=tick_set, xlim=(-0.1, 1.1))
 
     plotter.tick_params(axis='y', which='major', labelsize=10)
     plotter.tick_params(axis='x', which='major', labelsize=10)
 
     # save the figure to file and then close to save memory
+    if display:
+        return plotter.gcf()
     plotter.savefig(image_file, bbox_inches='tight')
     plotter.clf()
     plotter.close()
@@ -457,8 +485,8 @@ def _is_dark(hex_code : str="#000000") -> bool:
 #         bottom-left  low  quality  / low  finishing  ("genuinely weak")
 #         bottom-right high quality  / low  finishing  ("flood the zone")
 def plot_quadrant_set(x_csv : str="", y_csv : str="", x_axis_label : str="", y_axis_label : str="", title : str="",
-    image_file : str="", use_tricodes : bool=True, x_label_override : dict={}, y_label_override : dict={},
-    dot_scale : float=0.75) -> None:
+    image_file : str="", use_tricodes : bool=True, display : bool=False, x_label_override : dict={},
+    y_label_override : dict={}, dot_scale : float=0.75) -> plotter.Figure:
 
     # ------------------------------------------------------------------
     # 1. Load the two per-team metric columns and join on team name.
@@ -472,11 +500,14 @@ def plot_quadrant_set(x_csv : str="", y_csv : str="", x_axis_label : str="", y_a
     plot_data = x_data.merge(y_data, on='Team', how='inner')
 
     if plot_data.empty:
-        # nothing to draw, leave the figure clean for the next plot
+        # nothing to draw
+        if display:
+            # return the current (empty) figure so the window can mount it;
+            # clf/close here would leak it and force gcf() to make a new one
+            return plotter.gcf()
         plotter.clf()
         plotter.close()
-
-        return
+        return None
 
     # ------------------------------------------------------------------
     # 2. Build the label for each team.  Priority:
@@ -547,11 +578,13 @@ def plot_quadrant_set(x_csv : str="", y_csv : str="", x_axis_label : str="", y_a
         plotter.title(title, fontsize=18)
     plotter.tight_layout()
 
-    # make sure the output folder exists (same pattern as
-    # shot_rate_tables.py / data_base_writter.py)
-    os.makedirs(os.path.dirname(image_file), exist_ok=True)
+    # display mode: hand the live figure back to the caller (graphing window
+    # mounts it in a FigureCanvasTkAgg) -- no save, no makedirs, no close
+    if display:
+        return plotter.gcf()
 
     # save, then clear so the next plot in the worker starts clean
+    os.makedirs(os.path.dirname(image_file), exist_ok=True)
     plotter.savefig(image_file, bbox_inches='tight')
     plotter.clf()
     plotter.close()

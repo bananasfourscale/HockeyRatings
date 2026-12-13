@@ -1,3 +1,6 @@
+from Ranking_Engine.Configuration.weights import get_season
+
+
 class Player_Metric():
 
     COMPARATOR_LIST = [
@@ -136,7 +139,7 @@ class Player_Metric():
         data_file_name = "{}_{}_{}_base.csv".format(prefix, title_group, self.name)
         arg_dict = {
             "data_file_name" :
-                "Output_Files/Player_Files/Instance_Files/" + data_file_name,
+                "Output_Files/Player_Files/Instance_Files/{}/".format(get_season()) + data_file_name,
             "title_args" : [title_group, self.name + "Base", "Team"],
             "data_dict" : self.final_rating[position],
             "graph_name" :
@@ -166,7 +169,7 @@ class Player_Metric():
         data_file_name = "{}_{}_{}_corrected.csv".format(prefix, title_group, self.name)
         arg_dict = {
             "data_file_name" :
-                "Output_Files/Player_Files/Instance_Files/" + data_file_name,
+                "Output_Files/Player_Files/Instance_Files/{}/".format(get_season()) + data_file_name,
             "title_args" : [title_group, self.name + "Corrected", "Team"],
             "data_dict" : self.final_rating[position],
             "graph_name" :

@@ -1,3 +1,5 @@
+from Ranking_Engine.Configuration.weights import get_season
+
 from .team_metric import Team_Metric
 
 
@@ -58,7 +60,7 @@ class Penalty_Kill(Team_Metric):
         data_file_name = "{}_{}_base.csv".format(prefix, self.name)
         arg_dict = {
             "data_file_name" :
-                "Output_Files/Team_Files/Instance_Files/" + data_file_name,
+                "Output_Files/Team_Files/Instance_Files/{}/".format(get_season()) + data_file_name,
             "title_args" : ["Team", self.name + "Base"],
             "data_dict" : self.final_rating,
             "graph_name" : 

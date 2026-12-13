@@ -1,9 +1,11 @@
 import csv
+import os
 
 from Ranking_Engine.Configuration.weights import VERSION_MAJOR, VERSION_MINOR, divisions
 
 
 def write_out_file(file_name : str="", header_row : list=[], rating_list : dict={}) -> None:
+    os.makedirs(os.path.dirname(file_name), exist_ok=True)
     with open(file_name, 'w', newline='', encoding='utf-16') as csv_data_file:
         csv_writer = csv.writer(csv_data_file, delimiter = '\t', quotechar='|', quoting=csv.QUOTE_MINIMAL)
         csv_writer.writerow(header_row)
@@ -15,6 +17,7 @@ def write_out_file(file_name : str="", header_row : list=[], rating_list : dict=
 def write_out_player_file(file_name : str="", header_row : list=[], rating_list : dict={}, player_team_list : dict={},
     ascending : bool=True) -> None:
 
+    os.makedirs(os.path.dirname(file_name), exist_ok=True)
     with open(file_name, 'w', newline='', encoding='utf-16') as csv_data_file:
         csv_writer = csv.writer(csv_data_file, delimiter='\t', quotechar='|', quoting=csv.QUOTE_MINIMAL)
 
@@ -42,6 +45,7 @@ def update_trend_file(file_name : str="", stat_dict : dict={}, rating_type : str
     
     # construct the header row in case the file is new
     header_row = ["Rating Date", "Team", "Division", rating_type]
+    os.makedirs(os.path.dirname(file_name), exist_ok=True)
     with open(file_name, 'w', newline='', encoding='utf-16') as csv_data_file:
         csv_writer = csv.writer(csv_data_file, delimiter=',', quotechar='|', quoting=csv.QUOTE_MINIMAL)
         

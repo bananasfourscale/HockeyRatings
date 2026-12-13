@@ -1048,7 +1048,12 @@ def parse_stored_match_data(season_year : str="", game_date : str="2025-10-01") 
     return game_data
 
 
-def parse_web_match_data(season_year : str="", game_date : str="", game_id_list : list=[]) -> list:
+def parse_web_match_data(season_year : str="", game_date : str="", game_id_list : list=[],
+    skip_play_by_play : bool=False) -> list:
+    # skip_play_by_play is set for future-dated games: still pull the box score
+    # (needed to classify the game as FUT for match predictions) but do not pull
+    # the play-by-play and do not write a local file, so a later run re-fetches
+    # the full data once the game has actually been played.
     raw_game_stats = []
     retry_count = 0
     got_data = False
@@ -1059,10 +1064,15 @@ def parse_web_match_data(season_year : str="", game_date : str="", game_id_list 
             play_by_play_list = "https://api-web.nhle.com/v1/gamecenter/" + str(id) + "/play-by-play"
             box_score_list = "https://api-web.nhle.com/v1/gamecenter/" + str(id) + "/boxscore"
             try:
-                play_by_play_list_web_data = requests.get(play_by_play_list)
-                play_by_play_list_parsed_data = json.loads( play_by_play_list_web_data.text)
-                box_score_list_web_data = requests.get(box_score_list)
-                box_score_list_parsed_data = json.loads( box_score_list_web_data.text)
+                if skip_play_by_play:
+                    box_score_list_web_data = requests.get(box_score_list)
+                    box_score_list_parsed_data = json.loads( box_score_list_web_data.text)
+                    play_by_play_list_parsed_data = {}
+                else:
+                    play_by_play_list_web_data = requests.get(play_by_play_list)
+                    play_by_play_list_parsed_data = json.loads( play_by_play_list_web_data.text)
+                    box_score_list_web_data = requests.get(box_score_list)
+                    box_score_list_parsed_data = json.loads( box_score_list_web_data.text)
                 got_data = True
             except Exception:
                 retry_count += 1
@@ -1073,10 +1083,11 @@ def parse_web_match_data(season_year : str="", game_date : str="", game_id_list 
                 "play_by_play" : play_by_play_list_parsed_data,
                 "box_score" : box_score_list_parsed_data
             })
-            write_new_date_file(season_year, game_date, str(id), {
-                "play_by_play" : play_by_play_list_parsed_data,
-                "box_score" : box_score_list_parsed_data
-            })
+            if not skip_play_by_play:
+                write_new_date_file(season_year, game_date, str(id), {
+                    "play_by_play" : play_by_play_list_parsed_data,
+                    "box_score" : box_score_list_parsed_data
+                })
     
 
     # now we have all the games as play-by-play data. run through each game and
@@ -1116,14 +1127,14 @@ def get_game_records(season_year_id : str="") -> None:
 
     # parse the start year from the season id
     start_year = int(season_year_id[0:4])
-    current_date = datetime.datetime.now( pytz.timezone('America/Los_Angeles')).date()
+    current_date = datetime.datetime.now(pytz.timezone('America/Los_Angeles')).date()
     start_date = datetime.datetime(start_year,10,1,0,0,0).date()
-    end_date = datetime.datetime(start_year+1,6,1,0,0,0).date()
+    end_date = datetime.datetime(start_year+1,7,1,0,0,0).date()
 
     # indicates we are past the regular season so move the end date to June
     # just as a catch all to make sure we get all postseason games
     if end_date < current_date:
-        end_date = datetime.datetime(current_date.year, 6, 1, 12, 0, 0, 0, pytz.timezone('America/Los_Angeles')).date()
+        print("END DATE IN PAST SEASON")
     else:
         end_date = current_date
         # end_date = current_date + datetime.timedelta(days=7)
@@ -1173,7 +1184,7 @@ def get_game_records(season_year_id : str="") -> None:
 
                 # no local cache, get the game list from the web and store
                 # it for future runs
-                while (retry_count < 2) and (not got_data):
+                while (retry_count < 3) and (not got_data):
                     try:
                         game_list = "https://api-web.nhle.com/v1/score/" + date
                         game_list_web_data = requests.get(game_list, timeout=30)
@@ -1186,7 +1197,7 @@ def get_game_records(season_year_id : str="") -> None:
                     except Exception as e:
                         print("score API failed for {}: {}".format(date, e))
                         retry_count += 1
-                        sleep(10)
+                        sleep(1)
             if got_data:
 
                 # now for each of the games on this date, either get the new
@@ -1201,11 +1212,19 @@ def get_game_records(season_year_id : str="") -> None:
                 if len(game_list_data["games"]) == 0:
                     print("No data for " + date)
 
+                # future-dated (today or later): still fetch the box score so the
+                # game can be classified as FUT for predictions, but skip the
+                # play-by-play and the local file write so a later run re-pulls
+                date_parts = date.split("-")
+                match_day = datetime.date(int(date_parts[0]), int(date_parts[1]), int(date_parts[2]))
+                is_future_date = match_day >= current_date
+
                 # if we are missing any games on a date, or the date in general
                 # has never been accessed on the API, then get that data
                 if (not check_date_listed(date) or web_access_required):
                     print("getting data for {} from web".format(date))
-                    database_web_parser_input_queue.put((parse_web_match_data, (season_year_id, date, game_id_list)))
+                    database_web_parser_input_queue.put(
+                        (parse_web_match_data, (season_year_id, date, game_id_list, is_future_date)))
 
                 # otherwise all the data for this date is in the local database
                 else:
